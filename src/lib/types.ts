@@ -8,6 +8,7 @@ export type ConfessionCard = {
   intent: Intent;
   category: Category | null;
   countryCode: string | null;
+  stickerId: string | null;
   alias: string;
   createdAt: string;
   pinned: boolean;
@@ -18,6 +19,7 @@ export type ConfessionCard = {
   myReaction: Reaction | null;
   isMine: boolean;
   hidden?: boolean;
+  pendingReview?: boolean;
 };
 
 export type CommentItem = {
@@ -25,11 +27,13 @@ export type CommentItem = {
   confessionId: string;
   parentId: string | null;
   body: string;
+  stickerId: string | null;
   alias: string;
   createdAt: string;
   isOp: boolean;
   isMine: boolean;
   hidden?: boolean;
+  pendingReview?: boolean;
 };
 
 export type FeedTab = "trending" | "latest" | "top";

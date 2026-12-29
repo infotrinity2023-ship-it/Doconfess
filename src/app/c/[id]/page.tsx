@@ -7,18 +7,18 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const card = await getConfession(id, null).catch(() => null);
-  const snippet = (card?.title || card?.body || "An anonymous confession on Confess Globe.").slice(0, 140);
+  const snippet = (card?.title || card?.body || "An anonymous confession on DoConfess.").slice(0, 140);
   return {
-    title: card?.title ? `${card.title} · Confess Globe` : card ? "A confession · Confess Globe" : "Confess Globe",
+    title: card?.title ? `${card.title} · DoConfess` : card ? "A confession · DoConfess" : "DoConfess",
     description: snippet,
     openGraph: {
-      title: "A confession · Confess Globe",
+      title: "A confession · DoConfess",
       description: snippet,
       type: "article",
     },
     twitter: {
       card: "summary_large_image",
-      title: "A confession · Confess Globe",
+      title: "A confession · DoConfess",
       description: snippet,
     },
   };

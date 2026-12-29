@@ -1,5 +1,5 @@
-import { foldDigits, graphemeLength, normalizeText } from "./unicode";
-import { MAX_COMMENT_CHARS, MAX_CONFESSION_CHARS, MAX_TITLE_CHARS } from "./categories";
+import { foldDigits, graphemeLength, normalizeText, wordCount } from "./unicode";
+import { MAX_COMMENT_CHARS, MAX_CONFESSION_CHARS, MAX_CONFESSION_WORDS, MAX_TITLE_CHARS } from "./categories";
 
 export type FilterCode = "empty" | "too_long" | "personal" | "spam" | "hate" | "illegal";
 
@@ -68,18 +68,32 @@ function looksLikePhone(text: string): boolean {
   return false;
 }
 
-export function filterContent(raw: string, kind: "confession" | "comment" | "title"): FilterResult {
+export function filterContent(
+  raw: string,
+  kind: "confession" | "comment" | "title",
+  options?: { allowEmpty?: boolean },
+): FilterResult {
   const text = normalizeText(raw);
-  const max = kind === "confession" ? MAX_CONFESSION_CHARS : kind === "title" ? MAX_TITLE_CHARS : MAX_COMMENT_CHARS;
   if (!text) {
+    if (options?.allowEmpty) return { ok: true, text: "" };
     return { ok: false, code: "empty", message: "Write something before posting." };
   }
-  if (graphemeLength(text) > max) {
-    return {
-      ok: false,
-      code: "too_long",
-      message: `Keep it under ${max} characters.`,
-    };
+  if (kind === "confession") {
+    if (wordCount(text) > MAX_CONFESSION_WORDS) {
+      return { ok: false, code: "too_long", message: `Keep it under ${MAX_CONFESSION_WORDS.toLocaleString("en-US")} words.` };
+    }
+    if (text.length > MAX_CONFESSION_CHARS) {
+      return { ok: false, code: "too_long", message: `Keep it under ${MAX_CONFESSION_CHARS.toLocaleString("en-US")} characters.` };
+    }
+  } else {
+    const max = kind === "title" ? MAX_TITLE_CHARS : MAX_COMMENT_CHARS;
+    if (graphemeLength(text) > max) {
+      return {
+        ok: false,
+        code: "too_long",
+        message: `Keep it under ${max} characters.`,
+      };
+    }
   }
 
   const folded = foldDigits(text);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
 import { AgeGate } from "./age-gate";
+import { LogoMark } from "./logo-mark";
 import { PostSheet } from "./post-sheet";
 import { useApp } from "./providers";
 
@@ -14,19 +15,6 @@ const TABS = [
 ];
 
 const DESKTOP_TABS = [...TABS.slice(0, 2), { href: "/post", key: "post" as const, icon: "+" }, TABS[2]];
-
-function GlobeMark() {
-  return (
-    <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-sky-400 shadow-[0_0_24px_rgba(192,132,252,0.45)]">
-      <svg viewBox="0 0 32 32" className="h-6 w-6" aria-hidden>
-        <circle cx="16" cy="16" r="10" fill="none" stroke="white" strokeWidth="1.6" />
-        <ellipse cx="16" cy="16" rx="4.5" ry="10" fill="none" stroke="white" strokeWidth="1.4" />
-        <path d="M6 16h20M8.5 11h15M8.5 21h15" fill="none" stroke="white" strokeWidth="1.3" />
-      </svg>
-      <span className="sparkle absolute -right-1 -top-1 text-xs">✦</span>
-    </span>
-  );
-}
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -40,9 +28,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#07060f]/55 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center gap-2.5">
-            <GlobeMark />
+            <LogoMark />
             <span>
-              <span className="font-serif gradient-text block text-lg leading-5 tracking-wide">Confess Globe</span>
+              <span className="font-serif gradient-text block text-lg leading-5 tracking-wide">DoConfess</span>
               <span className="block text-[11px] text-[var(--muted)]">{t("tagline")}</span>
             </span>
           </Link>

@@ -32,17 +32,17 @@ export function requireAdmin(request: Request): void {
 
 export async function listModerationQueue() {
   const confessions = await sql(
-    `select c.id, c.body, c.category, c.country_code, c.created_at, c.hidden, c.pinned,
+    `select c.id, c.title, c.body, c.category, c.country_code, c.created_at, c.hidden, c.pending_review, c.pinned,
             c.report_count, c.deleted, d.alias
      from confessions c join devices d on d.id = c.device_id
-     where c.deleted = false and (c.hidden = true or c.report_count > 0)
+     where c.deleted = false and (c.hidden = true or c.report_count > 0 or c.pending_review = true)
      order by c.hidden desc, c.report_count desc, c.created_at desc
      limit 100`,
   );
   const comments = await sql(
-    `select cm.id, cm.body, cm.confession_id, cm.created_at, cm.hidden, cm.report_count, d.alias
+    `select cm.id, cm.body, cm.confession_id, cm.created_at, cm.hidden, cm.pending_review, cm.report_count, d.alias
      from comments cm join devices d on d.id = cm.device_id
-     where cm.deleted = false and (cm.hidden = true or cm.report_count > 0)
+     where cm.deleted = false and (cm.hidden = true or cm.report_count > 0 or cm.pending_review = true)
      order by cm.hidden desc, cm.report_count desc, cm.created_at desc
      limit 100`,
   );
@@ -50,7 +50,11 @@ export async function listModerationQueue() {
     `select target_type, target_id, reason, created_at
      from reports order by created_at desc limit 100`,
   );
-  return { confessions, comments, reports };
+  const logs = await sql(
+    `select id, target_type, target_id, action, reason, detail, created_at
+     from moderation_log order by created_at desc limit 100`,
+  );
+  return { confessions, comments, reports, logs };
 }
 
 export async function adminAct(
@@ -62,11 +66,11 @@ export async function adminAct(
     const row = await sqlOne(`select id from confessions where id = $1`, [targetId]);
     if (!row) throw Object.assign(new Error("Not found"), { status: 404 });
     if (action === "restore") {
-      await sql(`update confessions set hidden = false where id = $1`, [targetId]);
+      await sql(`update confessions set hidden = false, pending_review = false where id = $1`, [targetId]);
     } else if (action === "delete") {
-      await sql(`update confessions set deleted = true, hidden = true, pinned = false where id = $1`, [targetId]);
+      await sql(`update confessions set deleted = true, hidden = true, pending_review = false, pinned = false where id = $1`, [targetId]);
     } else if (action === "pin") {
-      await sql(`update confessions set pinned = true, hidden = false where id = $1`, [targetId]);
+      await sql(`update confessions set pinned = true, hidden = false, pending_review = false where id = $1`, [targetId]);
     } else if (action === "unpin") {
       await sql(`update confessions set pinned = false where id = $1`, [targetId]);
     }
@@ -78,9 +82,9 @@ export async function adminAct(
   const row = await sqlOne<{ confession_id: string }>(`select confession_id from comments where id = $1`, [targetId]);
   if (!row) throw Object.assign(new Error("Not found"), { status: 404 });
   if (action === "restore") {
-    await sql(`update comments set hidden = false where id = $1`, [targetId]);
+    await sql(`update comments set hidden = false, pending_review = false where id = $1`, [targetId]);
   } else {
-    await sql(`update comments set deleted = true, hidden = true where id = $1`, [targetId]);
+    await sql(`update comments set deleted = true, hidden = true, pending_review = false where id = $1`, [targetId]);
   }
   await sql(
     `update confessions set comment_count = (

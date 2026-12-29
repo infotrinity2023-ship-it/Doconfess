@@ -8,9 +8,12 @@ import { countryOf } from "@/lib/countries";
 import { categoryLook } from "@/lib/look";
 import type { ConfessionCard as Card } from "@/lib/types";
 import { downloadShareCard } from "@/lib/share-card";
+import { isStickerId } from "@/lib/stickers";
+import { wordCount } from "@/lib/unicode";
 import { AliasAvatar } from "./alias-avatar";
 import { IntentChip } from "./intent-chip";
 import { useApp } from "./providers";
+import { StickerArt } from "./sticker-art";
 import { SupportBanner } from "./support-banner";
 
 const BURST = [
@@ -42,7 +45,9 @@ export function ConfessionCardView({
   const [expanded, setExpanded] = useState(false);
   const country = countryOf(local.countryCode);
   const look = categoryLook(local.category);
-  const long = !detail && (local.body.length > 220 || local.body.split("\n").length > 5);
+  const words = wordCount(local.body);
+  const minutes = Math.max(1, Math.ceil(words / 200));
+  const long = !detail && (local.body.length > 220 || local.body.split("\n").length > 5 || words > 80);
 
   useEffect(() => {
     setLocal(card);
@@ -98,7 +103,7 @@ export function ConfessionCardView({
     const url = `${location.origin}/c/${local.id}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: local.title || "Confess Globe", text: local.body.slice(0, 80), url });
+        await navigator.share({ title: local.title || "DoConfess", text: local.body.slice(0, 80), url });
         return;
       } catch {
         /* fall through */
@@ -156,7 +161,16 @@ export function ConfessionCardView({
             {country.flag} {country.name}
           </span>
         )}
-        {local.hidden && <span className="rounded-full bg-amber-400/15 px-2 py-1 text-amber-100">{t("underReview")}</span>}
+        {local.hidden && (
+          <span className="rounded-full bg-amber-400/15 px-2 py-1 text-amber-100">
+            {local.pendingReview ? t("pendingReview") : t("underReview")}
+          </span>
+        )}
+        {detail && (
+          <span className="rounded-full bg-white/5 px-2 py-1">
+            {minutes} {t("minRead")}
+          </span>
+        )}
       </div>
       <Link href={`/c/${local.id}`} className="mt-3 block">
         <span className="quote-mark block" aria-hidden>
@@ -166,8 +180,8 @@ export function ConfessionCardView({
           <h2 className={`font-serif leading-8 ${detail ? "text-4xl" : "text-2xl"}`}>{local.title}</h2>
         )}
         <p
-          className={`whitespace-pre-wrap leading-8 ${local.title ? "mt-2" : ""} ${
-            detail ? "font-serif text-2xl" : "text-[17px]"
+          className={`whitespace-pre-wrap ${local.title ? "mt-2" : ""} ${
+            detail ? (words > 180 ? "longform" : "font-serif text-2xl leading-9") : "text-[17px] leading-8"
           } ${long && !expanded ? "clamp-fade" : ""}`}
         >
           {local.body}
@@ -178,34 +192,44 @@ export function ConfessionCardView({
           {expanded ? t("readLess") : t("readMore")}
         </button>
       )}
+      {isStickerId(local.stickerId) && (
+        <div className="mt-3 flex justify-center">
+          <StickerArt id={local.stickerId} size={detail ? 148 : 112} />
+        </div>
+      )}
       {local.needsSupport && <SupportBanner />}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {REACTIONS.map((emoji) => (
-          <button
-            key={emoji}
-            onClick={() => react(emoji)}
-            className={`reaction-pill tap ${burst === emoji ? "bounce" : ""} ${
-              local.myReaction === emoji ? "chip-on" : "chip"
-            }`}
-          >
-            {emoji}{" "}
-            <span key={local.reactions[emoji] ?? 0} className="count-pop">
-              {local.reactions[emoji] ? local.reactions[emoji] : ""}
-            </span>
-            {burst === emoji && (
-              <span className="burst">
-                {BURST.map((dot, i) => (
-                  <i key={i} style={{ "--dx": dot.dx, "--dy": dot.dy } as CSSProperties} />
-                ))}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {REACTIONS.map((emoji) => {
+          const like = emoji === "❤️";
+          const count = local.reactions[emoji] ?? 0;
+          return (
+            <button
+              key={emoji}
+              onClick={() => react(emoji)}
+              aria-label={like ? `${t("like")} ${count}` : `${emoji} ${count}`}
+              className={`reaction-pill tap ${like ? "like-btn" : ""} ${burst === emoji ? "bounce" : ""} ${
+                local.myReaction === emoji ? "chip-on" : "chip"
+              }`}
+            >
+              {emoji}{" "}
+              <span key={count} className="count-pop">
+                {count}
               </span>
-            )}
-          </button>
-        ))}
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-        <Link href={`/c/${local.id}`} className="chip tap rounded-full px-3">
-          {t("comments")} · {local.commentCount}
+              {burst === emoji && (
+                <span className="burst">
+                  {BURST.map((dot, i) => (
+                    <i key={i} style={{ "--dx": dot.dx, "--dy": dot.dy } as CSSProperties} />
+                  ))}
+                </span>
+              )}
+            </button>
+          );
+        })}
+        <Link href={`/c/${local.id}#comments`} className="comment-btn tap">
+          💬 {t("comments")} · {local.commentCount}
         </Link>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <button className="chip tap rounded-full px-3" onClick={share}>
           {t("share")}
         </button>

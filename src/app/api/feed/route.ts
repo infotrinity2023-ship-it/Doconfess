@@ -1,3 +1,4 @@
+import { startModerationSweep } from "@/lib/moderation-sweep";
 import { listFeed } from "@/lib/queries";
 import { errorResponse, json, readDeviceId } from "@/lib/http";
 import type { FeedTab, TopRange } from "@/lib/types";
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
+    startModerationSweep();
     const url = new URL(request.url);
     const tab = (url.searchParams.get("tab") ?? "trending") as FeedTab;
     const range = (url.searchParams.get("range") ?? "all") as TopRange;

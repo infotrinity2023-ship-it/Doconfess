@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       intent?: string | null;
       category?: string | null;
       countryCode?: string | null;
+      stickerId?: string | null;
     };
     const card = await createConfession({
       deviceId,
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
       intent: body.intent,
       category: body.category,
       countryCode: body.countryCode,
+      stickerId: body.stickerId,
     });
     await recordRateEvent("post", deviceId, ipHash);
     return json(card, 201);

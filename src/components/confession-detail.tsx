@@ -1,13 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AliasAvatar } from "@/components/alias-avatar";
 import { ConfessionCardView } from "@/components/confession-card";
+import { EmojiPicker } from "@/components/emoji-picker";
 import { EmptyState } from "@/components/empty-state";
 import { useApp } from "@/components/providers";
+import { StickerArt } from "@/components/sticker-art";
+import { StickerTray } from "@/components/sticker-tray";
 import { REPORT_REASONS } from "@/lib/categories";
 import { api } from "@/lib/client";
+import { insertAtCursor } from "@/lib/insert-text";
 import { commentPlaceholderKey } from "@/lib/intents";
+import { isStickerId, type StickerId } from "@/lib/stickers";
 import type { CommentItem, ConfessionCard } from "@/lib/types";
 
 export function ConfessionDetail({ id }: { id: string }) {
@@ -15,6 +20,9 @@ export function ConfessionDetail({ id }: { id: string }) {
   const [card, setCard] = useState<ConfessionCard | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [body, setBody] = useState("");
+  const [stickerId, setStickerId] = useState<StickerId | null>(null);
+  const [tray, setTray] = useState(false);
+  const commentRef = useRef<HTMLTextAreaElement>(null);
   const [parentId, setParentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [missing, setMissing] = useState(false);
@@ -41,9 +49,10 @@ export function ConfessionDetail({ id }: { id: string }) {
     try {
       await api(`/api/confessions/${id}/comments`, {
         method: "POST",
-        body: JSON.stringify({ body, parentId }),
+        body: JSON.stringify({ body, parentId, stickerId }),
       });
       setBody("");
+      setStickerId(null);
       setParentId(null);
       await load();
     } catch (err) {
@@ -66,9 +75,9 @@ export function ConfessionDetail({ id }: { id: string }) {
   const roots = comments.filter((c) => !c.parentId);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4">
       <ConfessionCardView card={card} detail onChange={setCard} />
-      <div className="glass rounded-[28px] p-5">
+      <div id="comments" className="glass rounded-[28px] p-5">
         <h2 className="font-serif text-2xl">
           {t("comments")} · {comments.length}
         </h2>
@@ -110,15 +119,41 @@ export function ConfessionDetail({ id }: { id: string }) {
           ))}
         </div>
         <textarea
+          ref={commentRef}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder={parentId ? t("reply") : t(commentPlaceholderKey(card.intent))}
           className="mt-4 min-h-24 w-full rounded-2xl border border-white/10 bg-white/5 p-3 outline-none"
         />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <EmojiPicker
+            onPick={(emoji) => {
+              const el = commentRef.current;
+              const { next, caret } = insertAtCursor(body, emoji, el?.selectionStart, el?.selectionEnd);
+              setBody(next);
+              requestAnimationFrame(() => {
+                el?.focus();
+                el?.setSelectionRange(caret, caret);
+              });
+            }}
+          />
+          <button type="button" className="chip tap rounded-full px-3 text-sm" onClick={() => setTray(true)}>
+            {stickerId ? t("stickers") : t("addSticker")}
+          </button>
+        </div>
+        {stickerId && (
+          <div className="mt-3 flex items-center gap-3">
+            <StickerArt id={stickerId} size={80} />
+            <button type="button" className="chip tap rounded-full px-3 text-xs" onClick={() => setStickerId(null)}>
+              {t("removeSticker")}
+            </button>
+          </div>
+        )}
         {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
-        <button className="gradient-btn tap mt-3 rounded-2xl px-4" onClick={send}>
+        <button className="gradient-btn tap mt-3 rounded-2xl px-4" onClick={send} disabled={!body.trim() && !stickerId}>
           {t("send")}
         </button>
+        <StickerTray open={tray} value={stickerId} onPick={setStickerId} onClose={() => setTray(false)} />
       </div>
     </div>
   );
@@ -150,7 +185,12 @@ function CommentBlock({
         {comment.isOp && <span className="chip-on op-badge rounded-full px-2 py-0.5">{t("op")}</span>}
         {comment.hidden && <span>{t("underReview")}</span>}
       </div>
-      <p className="mt-2 text-sm leading-6">{comment.body}</p>
+      {comment.body && <p className="mt-2 text-sm leading-6">{comment.body}</p>}
+      {isStickerId(comment.stickerId) && (
+        <div className="mt-2">
+          <StickerArt id={comment.stickerId} size={88} />
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap gap-2 text-xs">
         <button className="chip tap rounded-full px-3" onClick={onReply}>
           {t("reply")}

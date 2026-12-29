@@ -28,12 +28,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const deviceId = requireDeviceId(request);
     const ipHash = hashIp(clientIp(request));
     await assertRateLimit("comment", deviceId, ipHash);
-    const body = (await request.json()) as { body?: string; parentId?: string | null };
+    const body = (await request.json()) as { body?: string; parentId?: string | null; stickerId?: string | null };
     const comment = await createComment({
       confessionId: id,
       deviceId,
       body: body.body ?? "",
       parentId: body.parentId,
+      stickerId: body.stickerId,
     });
     await recordRateEvent("comment", deviceId, ipHash);
     return json(comment, 201);

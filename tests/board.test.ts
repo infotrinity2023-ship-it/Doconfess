@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetTestDb, sql, sqlOne } from "../src/lib/db";
 import { boardPulse, createComment, createConfession, listFeed, reportTarget, setReaction } from "../src/lib/queries";
+import { isStickerId, parseStickerId } from "../src/lib/stickers";
 import { isIntent } from "../src/lib/intents";
 import { assertRateLimit, RateLimitError, recordRateEvent } from "../src/lib/rate-limit";
 
@@ -111,6 +112,59 @@ describe("board rules", () => {
     expect(pulse.countries).toBeGreaterThanOrEqual(2);
     expect(pulse.spotlight.length).toBeGreaterThan(0);
     expect(pulse.spotlight.length).toBeLessThanOrEqual(5);
+  });
+
+  it("accepts known sticker ids and rejects unknown ones", async () => {
+    expect(isStickerId("dil-se")).toBe(true);
+    expect(isStickerId("not-a-sticker")).toBe(false);
+    expect(parseStickerId(null)).toBeNull();
+    expect(() => parseStickerId("copyrighted-hero")).toThrow(/unknown sticker/i);
+    const author = await device();
+    const post = await createConfession({
+      deviceId: author,
+      body: "A confession with a small sticker.",
+      stickerId: "sending-love",
+    });
+    expect(post.stickerId).toBe("sending-love");
+    await expect(
+      createConfession({ deviceId: author, body: "Another valid confession body.", stickerId: "nope" }),
+    ).rejects.toThrow(/unknown sticker/i);
+    const stickerOnly = await createComment({
+      confessionId: post.id,
+      deviceId: await device(),
+      body: "",
+      stickerId: "sab-theek-hoga",
+    });
+    expect(stickerOnly.stickerId).toBe("sab-theek-hoga");
+    expect(stickerOnly.body).toBe("");
+    await expect(
+      createComment({ confessionId: post.id, deviceId: await device(), body: "", stickerId: "bad" }),
+    ).rejects.toThrow(/unknown sticker/i);
+  });
+
+  it("rejects moderated confessions and comments before they are saved", async () => {
+    const author = await device();
+    await expect(createConfession({ deviceId: author, body: "I will kill you if you talk." })).rejects.toThrow(/threat/i);
+    await expect(createConfession({ deviceId: author, body: "jaan se maar dunga" })).rejects.toThrow(/Dhamki|threat/i);
+    await expect(createConfession({ deviceId: author, body: "Thank God I made it home." })).resolves.toMatchObject({
+      body: "Thank God I made it home.",
+    });
+    const post = await createConfession({ deviceId: author, body: "A quiet confession about missing home." });
+    await expect(
+      createComment({ confessionId: post.id, deviceId: await device(), body: "Bhagwan ka majak uda raha hoon" }),
+    ).rejects.toThrow(/religion/i);
+    const feed = await listFeed({ tab: "latest", deviceId: author });
+    expect(feed.items.some((item) => item.body.includes("kill you"))).toBe(false);
+  });
+
+  it("accepts a 10,000-word confession and rejects 10,001 words", async () => {
+    const author = await device();
+    const story = Array.from({ length: 10000 }, () => "word").join(" ");
+    const post = await createConfession({ deviceId: author, body: story });
+    expect(post.body.split(/\s+/).length).toBe(10000);
+    await expect(
+      createConfession({ deviceId: await device(), body: `${story} extra` }),
+    ).rejects.toThrow(/10,000 words/);
   });
 
   it("lets the original poster comment with the same device", async () => {

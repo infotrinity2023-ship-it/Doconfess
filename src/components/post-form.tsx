@@ -1,35 +1,74 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EmojiPicker } from "@/components/emoji-picker";
 import { IntentPicker } from "@/components/intent-picker";
 import { useApp } from "@/components/providers";
-import { CATEGORIES, MAX_TITLE_CHARS } from "@/lib/categories";
+import { StickerArt } from "@/components/sticker-art";
+import { StickerTray } from "@/components/sticker-tray";
+import { CATEGORIES, MAX_CONFESSION_CHARS, MAX_CONFESSION_WORDS, MAX_TITLE_CHARS } from "@/lib/categories";
 import { api } from "@/lib/client";
 import { COUNTRIES } from "@/lib/countries";
+import { insertAtCursor } from "@/lib/insert-text";
 import { DEFAULT_INTENT, type Intent } from "@/lib/intents";
 import { categoryLook } from "@/lib/look";
-import { graphemeLength } from "@/lib/unicode";
+import type { StickerId } from "@/lib/stickers";
+import { graphemeLength, wordCount } from "@/lib/unicode";
 import type { ConfessionCard } from "@/lib/types";
 
 export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => void }) {
   const { t, myCountry } = useApp();
   const router = useRouter();
+  const titleRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const fullRef = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [intent, setIntent] = useState<Intent>(DEFAULT_INTENT);
   const [category, setCategory] = useState("");
   const [country, setCountry] = useState("HIDDEN");
+  const [stickerId, setStickerId] = useState<StickerId | null>(null);
+  const [tray, setTray] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const used = graphemeLength(body);
-  const left = 1000 - used;
+  const words = wordCount(body);
+  const overWords = words > MAX_CONFESSION_WORDS;
+  const overChars = body.length > MAX_CONFESSION_CHARS;
   const titleLeft = MAX_TITLE_CHARS - graphemeLength(title);
-  const ring = Math.min(1, used / 1000);
+  const ring = Math.min(1, words / MAX_CONFESSION_WORDS);
 
   useEffect(() => {
     if (myCountry) setCountry(myCountry);
   }, [myCountry]);
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 160), 420)}px`;
+  }, [body, fullscreen]);
+
+  function insertTitle(emoji: string) {
+    const el = titleRef.current;
+    const { next, caret } = insertAtCursor(title, emoji, el?.selectionStart, el?.selectionEnd);
+    setTitle(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(caret, caret);
+    });
+  }
+
+  function insertBody(emoji: string) {
+    const el = fullscreen ? fullRef.current : bodyRef.current;
+    const { next, caret } = insertAtCursor(body, emoji, el?.selectionStart, el?.selectionEnd);
+    setBody(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(caret, caret);
+    });
+  }
 
   async function submit() {
     setBusy(true);
@@ -43,6 +82,7 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
           intent,
           category: category || null,
           countryCode: country,
+          stickerId,
         }),
       });
       if (onPosted) onPosted(card);
@@ -54,42 +94,70 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
     }
   }
 
+  const counter = (
+    <div className="flex shrink-0 items-center gap-2">
+      <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90" aria-hidden>
+        <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="3" />
+        <circle
+          cx="18"
+          cy="18"
+          r="15"
+          fill="none"
+          stroke={overWords || overChars ? "#fb7185" : "#f9a8d4"}
+          strokeWidth="3"
+          strokeDasharray={`${ring * 94} 94`}
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className={`text-xs ${overWords || overChars ? "text-rose-300" : "text-[var(--muted)]"}`}>
+        {words.toLocaleString("en-US")} / {MAX_CONFESSION_WORDS.toLocaleString("en-US")} {t("wordsOf")}
+      </span>
+    </div>
+  );
+
   return (
     <div>
       <IntentPicker value={intent} onChange={setIntent} />
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder={t("titlePlaceholder")}
-        className="font-serif mt-4 min-h-11 w-full bg-transparent text-xl outline-none placeholder:font-sans placeholder:text-white/35"
-      />
+      <div className="mt-4 flex items-start gap-2">
+        <input
+          ref={titleRef}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={t("titlePlaceholder")}
+          className="font-serif min-h-11 w-full bg-transparent text-xl outline-none placeholder:font-sans placeholder:text-white/35"
+        />
+        <EmojiPicker onPick={insertTitle} />
+      </div>
       <p className={`text-right text-xs ${titleLeft < 0 ? "text-rose-300" : "text-[var(--muted)]"}`}>
         {titleLeft} {t("charsLeft")}
       </p>
       <textarea
+        ref={bodyRef}
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder={t("placeholder")}
         className="mt-2 min-h-40 w-full resize-none bg-transparent text-lg leading-8 outline-none placeholder:text-white/35"
       />
-      <div className="mt-2 flex items-center justify-end gap-2">
-        <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90" aria-hidden>
-          <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="3" />
-          <circle
-            cx="18"
-            cy="18"
-            r="15"
-            fill="none"
-            stroke={left < 0 ? "#fb7185" : "#f9a8d4"}
-            strokeWidth="3"
-            strokeDasharray={`${ring * 94} 94`}
-            strokeLinecap="round"
-          />
-        </svg>
-        <span className={`text-xs ${left < 0 ? "text-rose-300" : "text-[var(--muted)]"}`}>
-          {left} {t("charsLeft")}
-        </span>
+      <div className="mt-2 flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <EmojiPicker onPick={insertBody} />
+          <button type="button" className="chip tap rounded-full px-3 text-sm" onClick={() => setTray(true)}>
+            {stickerId ? t("stickers") : t("addSticker")}
+          </button>
+          <button type="button" className="chip tap rounded-full px-3 text-sm" onClick={() => setFullscreen(true)}>
+            {t("writeFullscreen")}
+          </button>
+        </div>
+        <div className="flex justify-end">{counter}</div>
       </div>
+      {stickerId && (
+        <div className="mt-3 flex items-center gap-3">
+          <StickerArt id={stickerId} size={88} />
+          <button type="button" className="chip tap rounded-full px-3 text-xs" onClick={() => setStickerId(null)}>
+            {t("removeSticker")}
+          </button>
+        </div>
+      )}
       <p className="mt-3 text-sm text-[var(--muted)]">
         {t("category")} ({t("optional")})
       </p>
@@ -125,10 +193,37 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
         </select>
       </label>
       {error && <p className="mt-3 text-sm text-rose-300">{error}</p>}
-      <button className="gradient-btn tap mt-5 w-full rounded-2xl py-3 font-medium" disabled={busy || left < 0 || titleLeft < 0} onClick={submit}>
+      <button
+        className="gradient-btn tap mt-5 w-full rounded-2xl py-3 font-medium"
+        disabled={busy || overWords || overChars || titleLeft < 0}
+        onClick={submit}
+      >
         {t("publish")}
       </button>
       <p className="mt-3 text-center text-xs text-[var(--muted)]">{t("postedAnon")}</p>
+      <StickerTray open={tray} value={stickerId} onPick={setStickerId} onClose={() => setTray(false)} />
+      {fullscreen && (
+        <div className="writer-full" role="dialog" aria-modal="true" aria-label={t("writeFullscreen")}>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-sm text-[var(--muted)]">{t("writeConfession")}</p>
+            <button type="button" className="chip tap rounded-full px-3 text-sm" onClick={() => setFullscreen(false)}>
+              {t("exitFullscreen")}
+            </button>
+          </div>
+          <textarea
+            ref={fullRef}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={t("placeholder")}
+            className="w-full bg-transparent text-lg leading-8 outline-none placeholder:text-white/35"
+            autoFocus
+          />
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <EmojiPicker onPick={insertBody} />
+            {counter}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

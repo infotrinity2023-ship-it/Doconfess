@@ -14,7 +14,10 @@ export function EmptyState({ title, body }: { title: string; body: string }) {
         <circle cx="50" cy="54" r="3" fill="#f6f1ff" />
         <circle cx="70" cy="54" r="3" fill="#f6f1ff" />
       </svg>
-      <h2 className="font-serif mt-4 text-2xl">{title}</h2>
+      <p className="mt-3 text-2xl" aria-hidden>
+        ✨ 💬 🫶
+      </p>
+      <h2 className="font-serif mt-2 text-2xl">{title}</h2>
       <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{body}</p>
     </div>
   );

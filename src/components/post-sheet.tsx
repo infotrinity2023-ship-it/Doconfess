@@ -48,6 +48,7 @@ export function PostSheet({ open, onClose }: { open: boolean; onClose: () => voi
                   {t("writeConfession")}
                 </h2>
                 <p className="mt-1 text-xs text-[var(--muted)]">{t("filterHint")}</p>
+                <p className="mt-1 text-xs text-fuchsia-100/90">{t("postingRules")}</p>
               </div>
               <button className="chip tap rounded-full px-3 text-sm" onClick={onClose}>
                 {t("close")}

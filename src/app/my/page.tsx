@@ -6,7 +6,9 @@ import { AliasAvatar } from "@/components/alias-avatar";
 import { ConfessionCardView } from "@/components/confession-card";
 import { EmptyState } from "@/components/empty-state";
 import { useApp } from "@/components/providers";
+import { StickerArt } from "@/components/sticker-art";
 import { api } from "@/lib/client";
+import { isStickerId } from "@/lib/stickers";
 import type { CommentItem, ConfessionCard } from "@/lib/types";
 
 export default function MyPage() {
@@ -60,7 +62,8 @@ export default function MyPage() {
       <div className="mt-3 space-y-3">
         {comments.map((comment) => (
           <div key={comment.id} className="glass rounded-3xl p-4">
-            <p className="text-sm leading-6">{comment.body}</p>
+            {comment.body && <p className="text-sm leading-6">{comment.body}</p>}
+            {isStickerId(comment.stickerId) && <StickerArt id={comment.stickerId} size={72} />}
             <Link href={`/c/${comment.confessionId}`} className="mt-2 block text-xs text-[var(--muted)]">
               {comment.confessionBody.slice(0, 80)}
             </Link>

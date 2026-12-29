@@ -12,7 +12,9 @@ import { sql, sqlOne } from "./db";
 import { ensureDevice } from "./device";
 import { filterContent, filterTitle } from "./filter";
 import { DEFAULT_INTENT, isIntent, type Intent } from "./intents";
+import { reviewText } from "./moderation";
 import { mentionsSelfHarm } from "./self-harm";
+import { isStickerId, parseStickerId } from "./stickers";
 import type { CommentItem, ConfessionCard, FeedTab, TopRange } from "./types";
 
 type ConfessionRow = {
@@ -23,12 +25,14 @@ type ConfessionRow = {
   intent: string | null;
   category: string | null;
   country_code: string | null;
+  sticker_id: string | null;
   created_at: string | Date;
   pinned: boolean;
   needs_support: boolean;
   reaction_count: number;
   comment_count: number;
   hidden: boolean;
+  pending_review?: boolean;
   alias: string;
 };
 
@@ -84,6 +88,7 @@ function toCard(
     intent: isIntent(row.intent) ? row.intent : DEFAULT_INTENT,
     category: isCategory(row.category) ? row.category : null,
     countryCode: row.country_code,
+    stickerId: isStickerId(row.sticker_id) ? row.sticker_id : null,
     alias: row.alias,
     createdAt: iso(row.created_at),
     pinned: row.pinned,
@@ -94,6 +99,7 @@ function toCard(
     myReaction,
     isMine: !!deviceId && row.device_id === deviceId,
     hidden: row.hidden,
+    pendingReview: !!row.pending_review,
   };
 }
 
@@ -110,6 +116,7 @@ export async function createConfession(input: {
   intent?: string | null;
   category?: string | null;
   countryCode?: string | null;
+  stickerId?: string | null;
 }): Promise<ConfessionCard> {
   const filtered = filterContent(input.body, "confession");
   if (!filtered.ok) {
@@ -131,11 +138,17 @@ export async function createConfession(input: {
     }
     country = input.countryCode;
   }
+  const stickerId = parseStickerId(input.stickerId);
+  const verdict = await reviewText(`${titled.text ?? ""} ${filtered.text}`);
+  if (verdict.action === "block") {
+    throw Object.assign(new Error(verdict.hit.message), { status: 400, code: verdict.hit.reason });
+  }
+  const pending = verdict.action === "pending";
   const device = await ensureDevice(input.deviceId);
   const id = randomUUID();
   await sql(
-    `insert into confessions (id, device_id, title, body, intent, category, country_code, needs_support)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    `insert into confessions (id, device_id, title, body, intent, category, country_code, needs_support, sticker_id, hidden, pending_review)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [
       id,
       device.id,
@@ -145,8 +158,18 @@ export async function createConfession(input: {
       category,
       country,
       mentionsSelfHarm(`${titled.text ?? ""} ${filtered.text}`),
+      stickerId,
+      pending,
+      pending,
     ],
   );
+  if (pending) {
+    await sql(
+      `insert into moderation_log (id, target_type, target_id, action, reason, detail)
+       values ($1, 'confession', $2, 'pending', 'ai_error', 'AI check failed; held for review')`,
+      [randomUUID(), id],
+    );
+  }
   const card = await getConfession(id, device.id);
   if (!card) throw new Error("Failed to create confession");
   return card;
@@ -282,10 +305,12 @@ export async function listComments(confessionId: string, deviceId: string | null
     confession_id: string;
     parent_id: string | null;
     body: string;
+    sticker_id: string | null;
     created_at: string | Date;
     device_id: string;
     alias: string;
     hidden: boolean;
+    pending_review?: boolean;
   }>(
     `select cm.*, d.alias
      from comments cm join devices d on d.id = cm.device_id
@@ -299,11 +324,13 @@ export async function listComments(confessionId: string, deviceId: string | null
     confessionId: row.confession_id,
     parentId: row.parent_id,
     body: row.body,
+    stickerId: isStickerId(row.sticker_id) ? row.sticker_id : null,
     alias: row.alias,
     createdAt: iso(row.created_at),
     isOp: row.device_id === confession.device_id,
     isMine: !!deviceId && row.device_id === deviceId,
     hidden: row.hidden,
+    pendingReview: !!row.pending_review,
   }));
 }
 
@@ -312,10 +339,20 @@ export async function createComment(input: {
   deviceId: string;
   body: string;
   parentId?: string | null;
+  stickerId?: string | null;
 }): Promise<CommentItem> {
-  const filtered = filterContent(input.body, "comment");
+  const stickerId = parseStickerId(input.stickerId);
+  const filtered = filterContent(input.body, "comment", { allowEmpty: !!stickerId });
   if (!filtered.ok) {
     throw Object.assign(new Error(filtered.message), { status: 400, code: filtered.code });
+  }
+  let pending = false;
+  if (filtered.text) {
+    const verdict = await reviewText(filtered.text);
+    if (verdict.action === "block") {
+      throw Object.assign(new Error(verdict.hit.message), { status: 400, code: verdict.hit.reason });
+    }
+    pending = verdict.action === "pending";
   }
   if (!isUuid(input.confessionId)) throw Object.assign(new Error("Not found"), { status: 404 });
   await ensureDevice(input.deviceId);
@@ -337,10 +374,17 @@ export async function createComment(input: {
   }
   const id = randomUUID();
   await sql(
-    `insert into comments (id, confession_id, device_id, parent_id, body)
-     values ($1, $2, $3, $4, $5)`,
-    [id, input.confessionId, input.deviceId, input.parentId ?? null, filtered.text],
+    `insert into comments (id, confession_id, device_id, parent_id, body, sticker_id, hidden, pending_review)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [id, input.confessionId, input.deviceId, input.parentId ?? null, filtered.text, stickerId, pending, pending],
   );
+  if (pending) {
+    await sql(
+      `insert into moderation_log (id, target_type, target_id, action, reason, detail)
+       values ($1, 'comment', $2, 'pending', 'ai_error', 'AI check failed; held for review')`,
+      [randomUUID(), id],
+    );
+  }
   await sql(
     `update confessions set comment_count = (
        select count(*) from comments where confession_id = $1 and deleted = false and hidden = false
@@ -453,13 +497,15 @@ export async function listMine(deviceId: string): Promise<{
     confession_id: string;
     parent_id: string | null;
     body: string;
+    sticker_id: string | null;
     created_at: string | Date;
     alias: string;
     hidden: boolean;
+    pending_review?: boolean;
     confession_body: string;
     confession_device: string;
   }>(
-    `select cm.id, cm.confession_id, cm.parent_id, cm.body, cm.created_at, d.alias, cm.hidden,
+    `select cm.id, cm.confession_id, cm.parent_id, cm.body, cm.sticker_id, cm.created_at, d.alias, cm.hidden, cm.pending_review,
             c.body as confession_body, c.device_id as confession_device
      from comments cm
      join devices d on d.id = cm.device_id
@@ -475,11 +521,13 @@ export async function listMine(deviceId: string): Promise<{
       confessionId: row.confession_id,
       parentId: row.parent_id,
       body: row.body,
+      stickerId: isStickerId(row.sticker_id) ? row.sticker_id : null,
       alias: row.alias,
       createdAt: iso(row.created_at),
       isOp: row.confession_device === deviceId,
       isMine: true,
       hidden: row.hidden,
+      pendingReview: !!row.pending_review,
       confessionBody: row.confession_body,
     })),
   };

@@ -6,9 +6,22 @@ import { useApp } from "@/components/providers";
 
 type Queue = {
   enabled: boolean;
-  confessions: Array<{ id: string; body: string; alias: string; report_count: number; hidden: boolean; pinned: boolean }>;
-  comments: Array<{ id: string; body: string; alias: string; report_count: number; hidden: boolean }>;
+  confessions: Array<{
+    id: string;
+    body: string;
+    alias: string;
+    report_count: number;
+    hidden: boolean;
+    pending_review?: boolean;
+    pinned: boolean;
+  }>;
+  comments: Array<{ id: string; body: string; alias: string; report_count: number; hidden: boolean; pending_review?: boolean }>;
+  logs?: Array<{ id: string; target_type: string; target_id: string; action: string; reason: string; detail: string | null; created_at: string }>;
 };
+
+function excerpt(text: string) {
+  return text.length > 280 ? `${text.slice(0, 277).trimEnd()}…` : text;
+}
 
 export default function AdminPage() {
   const { t } = useApp();
@@ -94,9 +107,9 @@ export default function AdminPage() {
         )}
         {queue?.confessions.map((item) => (
           <div key={item.id} className="glass rounded-3xl p-4">
-            <p className="text-sm leading-6">{item.body}</p>
+            <p className="text-sm leading-6">{excerpt(item.body)}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              {item.alias} · {item.report_count} reports {item.hidden ? "· hidden" : ""} {item.pinned ? "· pinned" : ""}
+              {item.alias} · {item.report_count} reports {item.hidden ? "· hidden" : ""} {item.pending_review ? "· pending review" : ""} {item.pinned ? "· pinned" : ""}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button className="chip tap rounded-full px-3 text-xs" onClick={() => act("restore", "confession", item.id)}>
@@ -116,9 +129,9 @@ export default function AdminPage() {
         ))}
         {queue?.comments.map((item) => (
           <div key={item.id} className="glass rounded-3xl p-4">
-            <p className="text-sm leading-6">{item.body}</p>
+            <p className="text-sm leading-6">{excerpt(item.body)}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              Comment · {item.alias} · {item.report_count} reports
+              Comment · {item.alias} · {item.report_count} reports {item.pending_review ? "· pending review" : ""}
             </p>
             <div className="mt-2 flex gap-2">
               <button className="chip tap rounded-full px-3 text-xs" onClick={() => act("restore", "comment", item.id)}>
@@ -131,6 +144,19 @@ export default function AdminPage() {
           </div>
         ))}
       </div>
+      {(queue?.logs?.length ?? 0) > 0 && (
+        <div className="mt-8">
+          <h2 className="font-serif text-2xl">Moderation log</h2>
+          <div className="mt-3 space-y-2">
+            {queue?.logs?.map((item) => (
+              <div key={item.id} className="glass rounded-2xl p-3 text-xs text-[var(--muted)]">
+                {item.action} · {item.reason} · {item.target_type} {item.target_id.slice(0, 8)}
+                {item.detail ? ` · ${item.detail}` : ""}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

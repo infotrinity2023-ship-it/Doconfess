@@ -237,6 +237,51 @@ a.tap {
   mask-image: linear-gradient(180deg, #000 62%, transparent);
 }
 
+.longform {
+  max-width: 40rem;
+  font-size: 1.125rem;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
+}
+
+.writer-full {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  background: #07060f;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.emoji-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  border: 0;
+  padding: 0;
+  background: rgba(4, 3, 10, 0.35);
+}
+
+.emoji-panel {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 71;
+  width: auto;
+  max-width: 360px;
+  margin: 0 auto;
+  border-radius: 24px;
+  padding: 12px;
+}
+
+.writer-full textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+}
+
 .reaction-pill {
   position: relative;
   min-height: 44px;
@@ -400,6 +445,50 @@ a.tap {
   100% { transform: translateY(0); opacity: 1; }
 }
 
+.like-btn {
+  min-width: 72px;
+  font-size: 1.05rem;
+  box-shadow: 0 0 18px rgba(251, 113, 133, 0.22);
+}
+
+.comment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.sticker-tile {
+  background: rgba(255, 255, 255, 0.04);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.sticker-tile:hover,
+.sticker-tile:active {
+  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hero-float {
+  position: absolute;
+  z-index: 1;
+  font-size: 1.1rem;
+  opacity: 0.7;
+  pointer-events: none;
+  animation: heroFloat 5.5s ease-in-out infinite;
+}
+
+@keyframes heroFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
 .sparkle { animation: sparkle 2.8s ease-in-out infinite; }
 
 @keyframes sparkle {
@@ -423,6 +512,7 @@ a.tap {
   .safe-bottom { padding-bottom: 48px; }
   .toast { bottom: 28px; }
   .fab { bottom: 28px; right: 28px; }
+  .emoji-panel { bottom: 28px; }
   .sheet {
     left: 50%;
     right: auto;
@@ -436,8 +526,9 @@ a.tap {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .blob, .sparkle, .skeleton::after, .stagger, .fade-up, .reaction-pill.bounce, .burst i, .confetti span, .sheet, .count-pop {
+  .blob, .sparkle, .skeleton::after, .stagger, .fade-up, .reaction-pill.bounce, .burst i, .confetti span, .sheet, .count-pop, .hero-float {
     animation: none !important;
   }
+  .sticker-tile { transition: none; }
   .confess-card, .tab-underline { transition: none; }
 }

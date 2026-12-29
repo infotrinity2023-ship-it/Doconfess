@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterContent, filterTitle } from "../src/lib/filter";
+import { graphemeLength, wordCount } from "../src/lib/unicode";
 
 describe("posting filter", () => {
   it("allows ordinary anonymous confessions in multiple languages", () => {
@@ -23,7 +24,27 @@ describe("posting filter", () => {
 
   it("rejects empty and oversized text", () => {
     expect(filterContent("   ", "confession").ok).toBe(false);
-    expect(filterContent("a".repeat(1001), "confession").ok).toBe(false);
+    expect(filterContent("a".repeat(1001), "confession").ok).toBe(true);
+    expect(filterContent("a".repeat(70001), "confession").ok).toBe(false);
+  });
+
+  it("allows confessions up to 10,000 words and rejects longer stories", () => {
+    const story = Array.from({ length: 10000 }, () => "word").join(" ");
+    expect(wordCount(story)).toBe(10000);
+    expect(filterContent(story, "confession").ok).toBe(true);
+    expect(filterContent(`${story} extra`, "confession").ok).toBe(false);
+  });
+
+  it("counts emoji as graphemes and still applies length and personal-info rules", () => {
+    expect(graphemeLength("❤️")).toBe(1);
+    expect(graphemeLength("👍🏽")).toBe(1);
+    expect(graphemeLength("👨‍👩‍👧‍👦")).toBe(1);
+    expect(graphemeLength("hi ✨")).toBe(4);
+    expect(filterContent("I feel ❤️ and 👨‍👩‍👧‍👦 today.", "confession").ok).toBe(true);
+    expect(filterContent(`${"😀".repeat(1000)}`, "confession").ok).toBe(true);
+    expect(filterContent(`${"😀".repeat(1001)}`, "confession").ok).toBe(true);
+    expect(filterContent("call me on 9876543210 ❤️", "confession").ok).toBe(false);
+    expect(filterTitle("Quiet ✨ night").ok).toBe(true);
   });
 
   it("filters optional titles with the same personal-info and spam rules", () => {

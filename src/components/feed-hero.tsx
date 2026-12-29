@@ -43,7 +43,10 @@ export function FeedHero() {
       : `🌍 ${pulse?.confessions ?? "–"} ${t("confessionsWord")} from ${pulse?.countries ?? "–"} ${t("countriesWord")}`;
 
   return (
-    <section className="mb-5 space-y-3">
+    <section className="relative mb-5 space-y-3">
+      <span className="hero-float left-2 top-0" aria-hidden>✨</span>
+      <span className="hero-float right-4 top-8" aria-hidden>💬</span>
+      <span className="hero-float bottom-2 left-8" aria-hidden>🫶</span>
       <div className="glass rounded-full px-4 py-3 text-center text-sm text-fuchsia-50">{countLine}</div>
       {card && (
         <Link

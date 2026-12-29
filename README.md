@@ -1,4 +1,4 @@
-# Confess Globe
+# DoConfess
 
 A global, anonymous confessions board. No sign-up. Mobile-first, with English and Hinglish UI.
 
@@ -13,7 +13,7 @@ The app uses PGlite locally and Postgres when `DATABASE_URL` is set.
 
 ## Scripts
 
-- `npm test` — posting filter, rate limits, reaction uniqueness, report auto-hide
+- `npm test` — posting filter, moderation, 10,000-word stories, rate limits, reaction uniqueness, report auto-hide
 - `npm run lint`
 - `npm run typecheck`
 - `npm run build`
@@ -21,3 +21,5 @@ The app uses PGlite locally and Postgres when `DATABASE_URL` is set.
 ## Admin
 
 `/admin` stays disabled until `ADMIN_PASSWORD` is set.
+
+Local moderation always runs. If `OPENAI_API_KEY` or `GEMINI_API_KEY` is set, posts are also checked with the AI classifier.

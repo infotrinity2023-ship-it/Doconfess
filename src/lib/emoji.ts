@@ -1,0 +1,165 @@
+export type EmojiItem = { emoji: string; keys: string };
+
+export const EMOJI_CATEGORIES: Array<{ id: string; label: string; icon: string; items: EmojiItem[] }> = [
+  {
+    id: "smileys",
+    label: "Smileys",
+    icon: "😊",
+    items: [
+      ["😀", "grin happy"], ["😃", "smile happy"], ["😄", "laugh happy"], ["😁", "beam"], ["😆", "laugh"],
+      ["😅", "sweat smile"], ["🤣", "rofl laugh"], ["😂", "joy tears laugh"], ["🙂", "slight smile"], ["🙃", "upside down"],
+      ["😉", "wink"], ["😊", "blush smile"], ["😇", "angel"], ["🥰", "love smile"], ["😍", "heart eyes"],
+      ["🤩", "star eyes"], ["😘", "kiss"], ["😗", "kiss"], ["😚", "kiss closed"], ["😙", "kiss smile"],
+      ["🥲", "happy tear"], ["😋", "yum"], ["😛", "tongue"], ["😜", "wink tongue"], ["🤪", "zany"],
+      ["😝", "squint tongue"], ["🤑", "money"], ["🤗", "hug"], ["🤭", "giggle"], ["🤫", "shush secret"],
+      ["🤔", "think"], ["🤐", "zipper"], ["🤨", "raised brow"], ["😐", "neutral"], ["😑", "expressionless"],
+      ["😶", "no mouth"], ["😏", "smirk"], ["😒", "unamused"], ["🙄", "eye roll"], ["😬", "grimace"],
+      ["😮‍💨", "exhale sigh"], ["🤥", "lie"], ["😌", "relieved"], ["😔", "pensive sad"], ["😪", "sleepy"],
+      ["🤤", "drool"], ["😴", "sleep"], ["😷", "mask"], ["🤒", "sick"], ["🤕", "hurt"],
+      ["🤢", "nausea"], ["🤮", "vomit"], ["🤧", "sneeze"], ["🥵", "hot"], ["🥶", "cold"],
+      ["🥴", "woozy"], ["😵", "dizzy"], ["🤯", "mind blown"], ["🤠", "cowboy"], ["🥳", "party"],
+      ["🥸", "disguise"], ["😎", "cool"], ["🤓", "nerd"], ["🧐", "monocle"], ["😕", "confused"],
+      ["😟", "worried"], ["🙁", "frown"], ["😮", "surprise"], ["😯", "hushed"], ["😲", "astonished"],
+      ["😳", "flushed"], ["🥺", "pleading"], ["😦", "frown open"], ["😧", "anguish"], ["😨", "fear"],
+      ["😰", "anxious"], ["😥", "sad relieved"], ["😢", "cry"], ["😭", "sob"], ["😱", "scream"],
+      ["😖", "confounded"], ["😣", "persevere"], ["😞", "disappointed"], ["😓", "downcast"], ["😩", "weary"],
+      ["😫", "tired"], ["🥱", "yawn"], ["😤", "triumph"], ["😡", "rage"], ["😠", "angry"],
+      ["🤬", "swear"], ["😈", "devil"], ["👿", "angry devil"], ["💀", "skull"], ["💩", "poop"],
+      ["🤡", "clown"], ["👻", "ghost"], ["👽", "alien"], ["🤖", "robot"], ["😺", "cat smile"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "hearts",
+    label: "Hearts",
+    icon: "❤️",
+    items: [
+      ["❤️", "heart love red"], ["🧡", "orange heart"], ["💛", "yellow heart"], ["💚", "green heart"], ["💙", "blue heart"],
+      ["💜", "purple heart"], ["🖤", "black heart"], ["🤍", "white heart"], ["🤎", "brown heart"], ["💔", "broken heart"],
+      ["❣️", "heart exclaim"], ["💕", "two hearts"], ["💞", "revolving hearts"], ["💓", "beating heart"], ["💗", "growing heart"],
+      ["💖", "sparkling heart"], ["💘", "heart arrow"], ["💝", "heart ribbon"], ["💟", "heart decoration"], ["♥️", "heart suit"],
+      ["💌", "love letter"], ["💋", "kiss mark"], ["🫶", "heart hands"], ["🫀", "anatomical heart"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "gestures",
+    label: "Hands",
+    icon: "👋",
+    items: [
+      ["👋", "wave hello"], ["🤚", "raised back"], ["🖐️", "hand"], ["✋", "raised hand"], ["🖖", "vulcan"],
+      ["👌", "ok"], ["🤌", "pinched"], ["🤏", "pinch"], ["✌️", "peace"], ["🤞", "crossed fingers"],
+      ["🤟", "love you"], ["🤘", "rock"], ["🤙", "call me"], ["👈", "left"], ["👉", "right"],
+      ["👆", "up"], ["👇", "down"], ["☝️", "index up"], ["👍", "thumbs up like"], ["👎", "thumbs down"],
+      ["✊", "fist"], ["👊", "punch"], ["🤛", "left fist"], ["🤜", "right fist"], ["👏", "clap"],
+      ["🙌", "raise hands"], ["👐", "open hands"], ["🤲", "palms up"], ["🤝", "handshake"], ["🙏", "pray thanks"],
+      ["✍️", "write"], ["💅", "nails"], ["🤳", "selfie"], ["💪", "muscle strong"], ["🦾", "mech arm"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "people",
+    label: "People",
+    icon: "🧑",
+    items: [
+      ["👶", "baby"], ["🧒", "child"], ["👦", "boy"], ["👧", "girl"], ["🧑", "person"],
+      ["👨", "man"], ["👩", "woman"], ["🧓", "older"], ["👮", "police"], ["👷", "construction"],
+      ["💂", "guard"], ["🕵️", "detective"], ["👩‍⚕️", "doctor"], ["👨‍🎓", "student"], ["👩‍🏫", "teacher"],
+      ["👨‍🍳", "cook"], ["👩‍🎤", "singer"], ["🧑‍💻", "coder"], ["💁", "information"], ["🙆", "ok gesture"],
+      ["🙅", "no"], ["🤷", "shrug"], ["🤦", "facepalm"], ["🙋", "raise hand"], ["🙇", "bow"],
+      ["💃", "dance"], ["🕺", "dance man"], ["👯", "bunny"], ["🧖", "sauna"], ["🧗", "climb"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "animals",
+    label: "Animals",
+    icon: "🐾",
+    items: [
+      ["🐶", "dog"], ["🐱", "cat"], ["🐭", "mouse"], ["🐹", "hamster"], ["🐰", "rabbit"],
+      ["🦊", "fox"], ["🐻", "bear"], ["🐼", "panda"], ["🐨", "koala"], ["🐯", "tiger"],
+      ["🦁", "lion"], ["🐮", "cow"], ["🐷", "pig"], ["🐸", "frog"], ["🐵", "monkey"],
+      ["🙈", "see no"], ["🙉", "hear no"], ["🙊", "speak no"], ["🐔", "chicken"], ["🐧", "penguin"],
+      ["🐦", "bird"], ["🐤", "chick"], ["🦆", "duck"], ["🦅", "eagle"], ["🦉", "owl"],
+      ["🦇", "bat"], ["🐺", "wolf"], ["🐗", "boar"], ["🐴", "horse"], ["🦄", "unicorn"],
+      ["🐝", "bee"], ["🦋", "butterfly"], ["🐌", "snail"], ["🐞", "ladybug"], ["🐢", "turtle"],
+      ["🐍", "snake"], ["🐙", "octopus"], ["🐬", "dolphin"], ["🐳", "whale"], ["🦈", "shark"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "food",
+    label: "Food",
+    icon: "🍜",
+    items: [
+      ["🍏", "apple"], ["🍎", "red apple"], ["🍐", "pear"], ["🍊", "orange"], ["🍋", "lemon"],
+      ["🍌", "banana"], ["🍉", "watermelon"], ["🍇", "grapes"], ["🍓", "strawberry"], ["🫐", "blueberry"],
+      ["🍒", "cherry"], ["🍑", "peach"], ["🥭", "mango"], ["🍍", "pineapple"], ["🥥", "coconut"],
+      ["🥝", "kiwi"], ["🍅", "tomato"], ["🥑", "avocado"], ["🌽", "corn"], ["🥕", "carrot"],
+      ["🍞", "bread"], ["🥐", "croissant"], ["🧀", "cheese"], ["🍳", "egg"], ["🥞", "pancake"],
+      ["🍔", "burger"], ["🍟", "fries"], ["🍕", "pizza"], ["🌭", "hotdog"], ["🥪", "sandwich"],
+      ["🌮", "taco"], ["🌯", "burrito"], ["🥗", "salad"], ["🍝", "pasta"], ["🍜", "noodles"],
+      ["🍲", "stew"], ["🍛", "curry"], ["🍣", "sushi"], ["🍱", "bento"], ["🍚", "rice"],
+      ["🍦", "icecream"], ["🍩", "donut"], ["🍪", "cookie"], ["🎂", "cake"], ["🍫", "chocolate"],
+      ["🍿", "popcorn"], ["☕", "coffee chai tea"], ["🍵", "tea"], ["🧋", "boba"], ["🥤", "soda"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "activity",
+    label: "Activity",
+    icon: "⚽",
+    items: [
+      ["⚽", "soccer"], ["🏀", "basketball"], ["🏈", "football"], ["⚾", "baseball"], ["🎾", "tennis"],
+      ["🏐", "volleyball"], ["🎱", "billiards"], ["🏓", "ping pong"], ["🏸", "badminton"], ["🥊", "boxing"],
+      ["🎯", "target"], ["🎮", "game"], ["🎲", "dice"], ["🧩", "puzzle"], ["🎭", "theater"],
+      ["🎨", "art"], ["🎤", "mic"], ["🎧", "headphones"], ["🎼", "music"], ["🎹", "piano"],
+      ["🥁", "drum"], ["🎸", "guitar"], ["🎺", "trumpet"], ["🎻", "violin"], ["🎬", "movie"],
+      ["🎉", "party"], ["🎊", "confetti"], ["🎈", "balloon"], ["🎁", "gift"], ["🏆", "trophy"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "travel",
+    label: "Travel",
+    icon: "✈️",
+    items: [
+      ["🚗", "car"], ["🚕", "taxi"], ["🚌", "bus"], ["🚓", "police car"], ["🚑", "ambulance"],
+      ["🚒", "fire truck"], ["🚲", "bike"], ["🛵", "scooter"], ["🏍️", "motorcycle"], ["🚨", "siren"],
+      ["✈️", "plane"], ["🚀", "rocket"], ["🛸", "ufo"], ["🚁", "helicopter"], ["⛵", "sailboat"],
+      ["🚢", "ship"], ["🗺️", "map"], ["🗽", "statue"], ["🗼", "tower"], ["🏰", "castle"],
+      ["🏠", "home"], ["🏫", "school"], ["🏥", "hospital"], ["🌅", "sunrise"], ["🌄", "mountain sunrise"],
+      ["🌠", "shooting star"], ["🎆", "fireworks"], ["🌇", "sunset"], ["🌈", "rainbow"], ["🌍", "globe"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "objects",
+    label: "Objects",
+    icon: "💡",
+    items: [
+      ["⌚", "watch"], ["📱", "phone"], ["💻", "laptop"], ["⌨️", "keyboard"], ["🖥️", "desktop"],
+      ["📷", "camera"], ["📹", "video"], ["📞", "telephone"], ["📺", "tv"], ["📻", "radio"],
+      ["⏰", "alarm"], ["⌛", "hourglass"], ["💡", "idea bulb"], ["🔦", "flashlight"], ["🕯️", "candle"],
+      ["📔", "notebook"], ["📕", "book"], ["📚", "books"], ["📝", "memo"], ["✏️", "pencil"],
+      ["📌", "pin"], ["📎", "clip"], ["✂️", "scissors"], ["🔒", "lock"], ["🔑", "key"],
+      ["🔨", "hammer"], ["🧲", "magnet"], ["🧪", "test tube"], ["💊", "pill"], ["🩹", "bandage"],
+      ["🧸", "teddy"], ["🖼️", "frame"], ["🛍️", "bags"], ["💎", "gem"], ["💍", "ring"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+  {
+    id: "symbols",
+    label: "Symbols",
+    icon: "✨",
+    items: [
+      ["✨", "sparkles"], ["⭐", "star"], ["🌟", "glow star"], ["💫", "dizzy star"], ["🔥", "fire"],
+      ["💥", "boom"], ["💢", "anger"], ["💦", "sweat"], ["💨", "dash"], ["💤", "zzz"],
+      ["✅", "check"], ["❌", "cross"], ["❓", "question"], ["❗", "exclaim"], ["💯", "hundred"],
+      ["🔴", "red circle"], ["🟠", "orange circle"], ["🟡", "yellow circle"], ["🟢", "green circle"], ["🔵", "blue circle"],
+      ["🟣", "purple circle"], ["⚫", "black circle"], ["⚪", "white circle"], ["🔺", "triangle"], ["♻️", "recycle"],
+      ["☮️", "peace"], ["☯️", "yin yang"], ["🕉️", "om"], ["✝️", "cross faith"], ["☪️", "star crescent"],
+      ["🔔", "bell"], ["🎵", "note"], ["🎶", "notes"], ["➕", "plus"], ["💬", "speech"],
+      ["👁️‍🗨️", "eye speech"], ["💭", "thought"], ["🗯️", "anger bubble"], ["♠️", "spade"], ["♣️", "club"],
+    ].map(([emoji, keys]) => ({ emoji, keys })),
+  },
+];
+
+export const ALL_EMOJI = EMOJI_CATEGORIES.flatMap((category) => category.items);
+
+export function searchEmoji(query: string): EmojiItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return ALL_EMOJI.filter((item) => item.emoji.includes(q) || item.keys.includes(q)).slice(0, 80);
+}

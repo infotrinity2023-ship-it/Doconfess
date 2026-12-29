@@ -30,7 +30,7 @@ export async function downloadShareCard(card: ConfessionCard) {
 
   ctx.fillStyle = "#f6f1ff";
   ctx.font = "600 42px sans-serif";
-  ctx.fillText("Confess Globe", 90, 160);
+  ctx.fillText("DoConfess", 90, 160);
   ctx.fillStyle = "#c4b5fd";
   ctx.font = "28px sans-serif";
   const country = countryOf(card.countryCode);
@@ -45,19 +45,20 @@ export async function downloadShareCard(card: ConfessionCard) {
   }
   ctx.fillStyle = "#ffffff";
   ctx.font = "500 54px sans-serif";
-  wrapText(ctx, `“${card.body}”`, 90, bodyTop, 900, 74);
+  const excerpt = card.body.length > 280 ? `${card.body.slice(0, 277).trimEnd()}…` : card.body;
+  wrapText(ctx, `“${excerpt}”`, 90, bodyTop, 900, 74);
 
   ctx.fillStyle = "#b7aecb";
   ctx.font = "30px sans-serif";
   ctx.fillText(card.alias, 90, 1720);
-  ctx.fillText("confess anonymously", 90, 1770);
+  ctx.fillText("Feel free to express yourself", 90, 1770);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `confess-globe-${card.id.slice(0, 8)}.png`;
+  a.download = `doconfess-${card.id.slice(0, 8)}.png`;
   a.click();
   URL.revokeObjectURL(url);
 }

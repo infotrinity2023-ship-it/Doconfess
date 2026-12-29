@@ -22,6 +22,7 @@ export default function PostPage() {
       <Confetti show={celebrate} />
       <h1 className="font-serif text-4xl">{t("writeConfession")}</h1>
       <p className="mt-1 text-sm text-[var(--muted)]">{t("filterHint")}</p>
+      <p className="mt-1 text-sm text-fuchsia-100/90">{t("postingRules")}</p>
       <div className="glass mt-5 rounded-[28px] p-5">
         <PostForm onPosted={posted} />
       </div>

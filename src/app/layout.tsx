@@ -18,15 +18,15 @@ const serif = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Confess Globe",
-  description: "A global anonymous confessions board. Say it once. Stay unnamed.",
+  title: "DoConfess",
+  description: "Feel free to express yourself",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
       <head>
-        <meta property="og:title" content="Confess Globe" />
+        <meta property="og:title" content="DoConfess" />
         <meta property="og:image" content="/og.jpg" />
         <meta property="og:image:type" content="image/jpeg" />
         <meta property="og:image:width" content="1200" />

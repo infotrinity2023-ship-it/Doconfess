@@ -20,8 +20,8 @@ export default function OgImage() {
         }}
       >
         <div style={{ fontSize: 28, color: "#e9d5ff" }}>Anonymous · Worldwide</div>
-        <div style={{ fontSize: 84, fontWeight: 700, marginTop: 16 }}>Confess Globe</div>
-        <div style={{ fontSize: 32, color: "#f9a8d4", marginTop: 18 }}>Say it once. Stay unnamed.</div>
+        <div style={{ fontSize: 84, fontWeight: 700, marginTop: 16 }}>DoConfess</div>
+        <div style={{ fontSize: 32, color: "#f9a8d4", marginTop: 18 }}>Feel free to express yourself</div>
       </div>
     ),
     size,

@@ -23,7 +23,7 @@ export default async function OgImage({ params }: { params: Promise<{ id: string
           color: "white",
         }}
       >
-        <div style={{ fontSize: 28, color: "#e9d5ff" }}>Confess Globe</div>
+        <div style={{ fontSize: 28, color: "#e9d5ff" }}>DoConfess</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {card?.title ? <div style={{ fontSize: 48, fontWeight: 700, lineHeight: 1.2 }}>{card.title.slice(0, 80)}</div> : null}
           <div style={{ fontSize: card?.title ? 32 : 44, lineHeight: 1.3 }}>{(card?.body ?? text).slice(0, 160)}</div>
