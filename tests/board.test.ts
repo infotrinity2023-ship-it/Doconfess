@@ -1,0 +1,74 @@
+import { randomUUID } from "node:crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { resetTestDb, sql, sqlOne } from "../src/lib/db";
+import { createComment, createConfession, reportTarget, setReaction } from "../src/lib/queries";
+import { assertRateLimit, RateLimitError, recordRateEvent } from "../src/lib/rate-limit";
+
+process.env.CG_TEST = "1";
+
+async function device() {
+  return randomUUID();
+}
+
+describe("board rules", () => {
+  beforeEach(async () => {
+    await resetTestDb();
+  });
+
+  it("keeps one reaction per device per post", async () => {
+    const author = await device();
+    const fan = await device();
+    const post = await createConfession({ deviceId: author, body: "A quiet confession about missing home." });
+    await setReaction(post.id, fan, "❤️");
+    await setReaction(post.id, fan, "😂");
+    const rows = await sql<{ n: number }>(
+      `select count(*)::int as n from reactions where confession_id = $1 and device_id = $2`,
+      [post.id, fan],
+    );
+    expect(Number(rows[0]?.n)).toBe(1);
+    const emoji = await sqlOne<{ emoji: string }>(
+      `select emoji from reactions where confession_id = $1 and device_id = $2`,
+      [post.id, fan],
+    );
+    expect(emoji?.emoji).toBe("😂");
+  });
+
+  it("auto-hides content after three reports", async () => {
+    const author = await device();
+    const post = await createConfession({ deviceId: author, body: "Please review this later if needed." });
+    await reportTarget({ targetType: "confession", targetId: post.id, deviceId: await device(), reason: "spam" });
+    await reportTarget({ targetType: "confession", targetId: post.id, deviceId: await device(), reason: "hate" });
+    const mid = await sqlOne<{ hidden: boolean }>(`select hidden from confessions where id = $1`, [post.id]);
+    expect(mid?.hidden).toBe(false);
+    const last = await reportTarget({
+      targetType: "confession",
+      targetId: post.id,
+      deviceId: await device(),
+      reason: "harassment",
+    });
+    expect(last.hidden).toBe(true);
+    const hidden = await sqlOne<{ hidden: boolean; report_count: number }>(
+      `select hidden, report_count from confessions where id = $1`,
+      [post.id],
+    );
+    expect(hidden?.hidden).toBe(true);
+    expect(Number(hidden?.report_count)).toBe(3);
+  });
+
+  it("rate limits posts per device", async () => {
+    const id = await device();
+    const ip = "testhash";
+    for (let i = 0; i < 5; i++) {
+      await assertRateLimit("post", id, ip);
+      await recordRateEvent("post", id, ip);
+    }
+    await expect(assertRateLimit("post", id, ip)).rejects.toBeInstanceOf(RateLimitError);
+  });
+
+  it("lets the original poster comment with the same device", async () => {
+    const author = await device();
+    const post = await createConfession({ deviceId: author, body: "I hope someone understands this." });
+    const comment = await createComment({ confessionId: post.id, deviceId: author, body: "Adding a little more." });
+    expect(comment.isOp).toBe(true);
+  });
+});

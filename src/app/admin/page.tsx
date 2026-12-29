@@ -1,0 +1,132 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useApp } from "@/components/providers";
+
+type Queue = {
+  enabled: boolean;
+  confessions: Array<{ id: string; body: string; alias: string; report_count: number; hidden: boolean; pinned: boolean }>;
+  comments: Array<{ id: string; body: string; alias: string; report_count: number; hidden: boolean }>;
+};
+
+export default function AdminPage() {
+  const { t } = useApp();
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [queue, setQueue] = useState<Queue | null>(null);
+
+  async function refresh() {
+    const status = await fetch("/api/admin/status").then((r) => r.json());
+    setEnabled(status.enabled);
+    setSignedIn(status.signedIn);
+    if (status.enabled && status.signedIn) {
+      const data = await fetch("/api/admin/queue").then((r) => r.json());
+      setQueue(data);
+    }
+  }
+
+  useEffect(() => {
+    refresh().catch(() => setEnabled(false));
+  }, []);
+
+  async function login() {
+    setError("");
+    const res = await fetch("/api/admin/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error || "Could not sign in");
+      return;
+    }
+    setPassword("");
+    await refresh();
+  }
+
+  async function act(action: string, targetType: string, targetId: string) {
+    await fetch("/api/admin/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, targetType, targetId }),
+    });
+    await refresh();
+  }
+
+  if (enabled === null) return <p>…</p>;
+  if (!enabled) {
+    return (
+      <div className="glass mx-auto max-w-lg rounded-[28px] p-6">
+        <h1 className="text-2xl font-semibold">{t("admin")}</h1>
+        <p className="mt-3 text-sm text-[var(--muted)]">{t("adminDisabled")}</p>
+      </div>
+    );
+  }
+  if (!signedIn) {
+    return (
+      <div className="glass mx-auto max-w-lg rounded-[28px] p-6">
+        <h1 className="text-2xl font-semibold">{t("admin")}</h1>
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={t("adminPassword")}
+          className="mt-4 w-full rounded-2xl border border-white/10 bg-white/5 px-3 py-2"
+        />
+        {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
+        <button className="gradient-btn mt-4 w-full rounded-2xl py-2" onClick={login}>
+          {t("signIn")}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="text-3xl font-semibold">{t("admin")}</h1>
+      <div className="mt-5 space-y-3">
+        {(queue?.confessions.length ?? 0) === 0 && (queue?.comments.length ?? 0) === 0 && (
+          <p className="text-sm text-[var(--muted)]">{t("noReports")}</p>
+        )}
+        {queue?.confessions.map((item) => (
+          <div key={item.id} className="glass rounded-3xl p-4">
+            <p className="text-sm">{item.body}</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              {item.alias} · {item.report_count} reports {item.hidden ? "· hidden" : ""} {item.pinned ? "· pinned" : ""}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act("restore", "confession", item.id)}>
+                {t("restore")}
+              </button>
+              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act("delete", "confession", item.id)}>
+                {t("delete")}
+              </button>
+              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act(item.pinned ? "unpin" : "pin", "confession", item.id)}>
+                {item.pinned ? t("unpin") : t("pin")}
+              </button>
+            </div>
+          </div>
+        ))}
+        {queue?.comments.map((item) => (
+          <div key={item.id} className="glass rounded-3xl p-4">
+            <p className="text-sm">{item.body}</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              Comment · {item.alias} · {item.report_count} reports
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act("restore", "comment", item.id)}>
+                {t("restore")}
+              </button>
+              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act("delete", "comment", item.id)}>
+                {t("delete")}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

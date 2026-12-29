@@ -1,0 +1,477 @@
+import { randomUUID } from "node:crypto";
+import { isUuid } from "./alias";
+import {
+  isCategory,
+  isReaction,
+  isReportReason,
+  REPORT_HIDE_THRESHOLD,
+  type Reaction,
+} from "./categories";
+import { isCountryCode } from "./countries";
+import { sql, sqlOne } from "./db";
+import { ensureDevice } from "./device";
+import { filterContent } from "./filter";
+import { mentionsSelfHarm } from "./self-harm";
+import type { CommentItem, ConfessionCard, FeedTab, TopRange } from "./types";
+
+type ConfessionRow = {
+  id: string;
+  device_id: string;
+  body: string;
+  category: string | null;
+  country_code: string | null;
+  created_at: string | Date;
+  pinned: boolean;
+  needs_support: boolean;
+  reaction_count: number;
+  comment_count: number;
+  hidden: boolean;
+  alias: string;
+};
+
+function iso(value: string | Date): string {
+  return new Date(value).toISOString();
+}
+
+function placeholders(count: number, start = 1): string {
+  return Array.from({ length: count }, (_, i) => `$${start + i}`).join(", ");
+}
+
+async function reactionMap(ids: string[]): Promise<Map<string, Record<string, number>>> {
+  const map = new Map<string, Record<string, number>>();
+  if (ids.length === 0) return map;
+  const rows = await sql<{ confession_id: string; emoji: string; n: number }>(
+    `select confession_id, emoji, count(*)::int as n
+     from reactions where confession_id in (${placeholders(ids.length)})
+     group by confession_id, emoji`,
+    ids,
+  );
+  for (const row of rows) {
+    const current = map.get(row.confession_id) ?? {};
+    current[row.emoji] = Number(row.n);
+    map.set(row.confession_id, current);
+  }
+  return map;
+}
+
+async function myReactions(ids: string[], deviceId: string | null): Promise<Map<string, Reaction>> {
+  const map = new Map<string, Reaction>();
+  if (!deviceId || ids.length === 0) return map;
+  const rows = await sql<{ confession_id: string; emoji: string }>(
+    `select confession_id, emoji from reactions
+     where device_id = $1 and confession_id in (${placeholders(ids.length, 2)})`,
+    [deviceId, ...ids],
+  );
+  for (const row of rows) {
+    if (isReaction(row.emoji)) map.set(row.confession_id, row.emoji);
+  }
+  return map;
+}
+
+function toCard(
+  row: ConfessionRow,
+  reactions: Record<string, number>,
+  myReaction: Reaction | null,
+  deviceId: string | null,
+): ConfessionCard {
+  return {
+    id: row.id,
+    body: row.body,
+    category: isCategory(row.category) ? row.category : null,
+    countryCode: row.country_code,
+    alias: row.alias,
+    createdAt: iso(row.created_at),
+    pinned: row.pinned,
+    needsSupport: row.needs_support,
+    reactionCount: Number(row.reaction_count),
+    commentCount: Number(row.comment_count),
+    reactions,
+    myReaction,
+    isMine: !!deviceId && row.device_id === deviceId,
+    hidden: row.hidden,
+  };
+}
+
+async function hydrate(rows: ConfessionRow[], deviceId: string | null): Promise<ConfessionCard[]> {
+  const ids = rows.map((r) => r.id);
+  const [counts, mine] = await Promise.all([reactionMap(ids), myReactions(ids, deviceId)]);
+  return rows.map((row) => toCard(row, counts.get(row.id) ?? {}, mine.get(row.id) ?? null, deviceId));
+}
+
+export async function createConfession(input: {
+  deviceId: string;
+  body: string;
+  category?: string | null;
+  countryCode?: string | null;
+}): Promise<ConfessionCard> {
+  const filtered = filterContent(input.body, "confession");
+  if (!filtered.ok) {
+    throw Object.assign(new Error(filtered.message), { status: 400, code: filtered.code });
+  }
+  const category = input.category && isCategory(input.category) ? input.category : null;
+  let country: string | null = null;
+  if (input.countryCode && input.countryCode !== "HIDDEN") {
+    if (!isCountryCode(input.countryCode)) {
+      throw Object.assign(new Error("Unknown country"), { status: 400 });
+    }
+    country = input.countryCode;
+  }
+  const device = await ensureDevice(input.deviceId);
+  const id = randomUUID();
+  await sql(
+    `insert into confessions (id, device_id, body, category, country_code, needs_support)
+     values ($1, $2, $3, $4, $5, $6)`,
+    [id, device.id, filtered.text, category, country, mentionsSelfHarm(filtered.text)],
+  );
+  const card = await getConfession(id, device.id);
+  if (!card) throw new Error("Failed to create confession");
+  return card;
+}
+
+export async function getConfession(id: string, deviceId: string | null): Promise<ConfessionCard | null> {
+  if (!isUuid(id)) return null;
+  const row = await sqlOne<ConfessionRow>(
+    `select c.*, d.alias
+     from confessions c join devices d on d.id = c.device_id
+     where c.id = $1 and c.deleted = false`,
+    [id],
+  );
+  if (!row) return null;
+  if (row.hidden && row.device_id !== deviceId) return null;
+  const [card] = await hydrate([row], deviceId);
+  return card ?? null;
+}
+
+export async function listFeed(opts: {
+  tab: FeedTab;
+  range?: TopRange;
+  category?: string | null;
+  country?: string | null;
+  cursor?: string | null;
+  limit?: number;
+  deviceId: string | null;
+}): Promise<{ items: ConfessionCard[]; nextCursor: string | null }> {
+  const limit = Math.min(Math.max(opts.limit ?? 12, 1), 30);
+  const params: unknown[] = [];
+  const where = ["c.deleted = false", "c.hidden = false"];
+  if (opts.category && isCategory(opts.category)) {
+    params.push(opts.category);
+    where.push(`c.category = $${params.length}`);
+  }
+  if (opts.country && isCountryCode(opts.country)) {
+    params.push(opts.country);
+    where.push(`c.country_code = $${params.length}`);
+  }
+
+  let order = "c.pinned desc, c.created_at desc, c.id desc";
+  if (opts.tab === "trending") {
+    order = `c.pinned desc,
+      ((c.reaction_count * 2.0 + c.comment_count * 3.0 + 1.0)
+        / power(extract(epoch from (now() - c.created_at)) / 3600.0 + 2.0, 1.35)) desc,
+      c.created_at desc`;
+  } else if (opts.tab === "top") {
+    if (opts.range === "today") where.push(`c.created_at > now() - interval '1 day'`);
+    if (opts.range === "week") where.push(`c.created_at > now() - interval '7 days'`);
+    order = "c.pinned desc, (c.reaction_count + c.comment_count) desc, c.created_at desc";
+  }
+
+  let offset = 0;
+  if (opts.cursor) {
+    const n = Number(opts.cursor);
+    if (Number.isFinite(n) && n >= 0) offset = Math.floor(n);
+  }
+  params.push(limit + 1, offset);
+  const rows = await sql<ConfessionRow>(
+    `select c.*, d.alias
+     from confessions c join devices d on d.id = c.device_id
+     where ${where.join(" and ")}
+     order by ${order}
+     limit $${params.length - 1} offset $${params.length}`,
+    params,
+  );
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  return {
+    items: await hydrate(page, opts.deviceId),
+    nextCursor: hasMore ? String(offset + limit) : null,
+  };
+}
+
+export async function deleteConfession(id: string, deviceId: string): Promise<void> {
+  if (!isUuid(id)) throw Object.assign(new Error("Not found"), { status: 404 });
+  const row = await sqlOne<{ device_id: string }>(
+    `select device_id from confessions where id = $1 and deleted = false`,
+    [id],
+  );
+  if (!row) throw Object.assign(new Error("Not found"), { status: 404 });
+  if (row.device_id !== deviceId) throw Object.assign(new Error("You can only delete your own confession"), { status: 403 });
+  await sql(`update confessions set deleted = true where id = $1`, [id]);
+}
+
+export async function setReaction(confessionId: string, deviceId: string, emoji: string | null): Promise<ConfessionCard> {
+  if (!isUuid(confessionId)) throw Object.assign(new Error("Not found"), { status: 404 });
+  await ensureDevice(deviceId);
+  const confession = await sqlOne<{ id: string; hidden: boolean; deleted: boolean }>(
+    `select id, hidden, deleted from confessions where id = $1`,
+    [confessionId],
+  );
+  if (!confession || confession.deleted || confession.hidden) {
+    throw Object.assign(new Error("Not found"), { status: 404 });
+  }
+  if (emoji === null) {
+    await sql(`delete from reactions where confession_id = $1 and device_id = $2`, [confessionId, deviceId]);
+  } else {
+    if (!isReaction(emoji)) throw Object.assign(new Error("Unknown reaction"), { status: 400 });
+    await sql(
+      `insert into reactions (confession_id, device_id, emoji)
+       values ($1, $2, $3)
+       on conflict (confession_id, device_id) do update set emoji = excluded.emoji, created_at = now()`,
+      [confessionId, deviceId, emoji],
+    );
+  }
+  await sql(
+    `update confessions set reaction_count = (select count(*) from reactions where confession_id = $1) where id = $1`,
+    [confessionId],
+  );
+  const card = await getConfession(confessionId, deviceId);
+  if (!card) throw Object.assign(new Error("Not found"), { status: 404 });
+  return card;
+}
+
+export async function listComments(confessionId: string, deviceId: string | null): Promise<CommentItem[]> {
+  if (!isUuid(confessionId)) throw Object.assign(new Error("Not found"), { status: 404 });
+  const confession = await sqlOne<{ device_id: string; hidden: boolean; deleted: boolean }>(
+    `select device_id, hidden, deleted from confessions where id = $1`,
+    [confessionId],
+  );
+  if (!confession || confession.deleted) throw Object.assign(new Error("Not found"), { status: 404 });
+  if (confession.hidden && confession.device_id !== deviceId) {
+    throw Object.assign(new Error("Not found"), { status: 404 });
+  }
+  const rows = await sql<{
+    id: string;
+    confession_id: string;
+    parent_id: string | null;
+    body: string;
+    created_at: string | Date;
+    device_id: string;
+    alias: string;
+    hidden: boolean;
+  }>(
+    `select cm.*, d.alias
+     from comments cm join devices d on d.id = cm.device_id
+     where cm.confession_id = $1 and cm.deleted = false
+       and (cm.hidden = false or cm.device_id = $2)
+     order by cm.created_at asc`,
+    [confessionId, deviceId ?? ""],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    confessionId: row.confession_id,
+    parentId: row.parent_id,
+    body: row.body,
+    alias: row.alias,
+    createdAt: iso(row.created_at),
+    isOp: row.device_id === confession.device_id,
+    isMine: !!deviceId && row.device_id === deviceId,
+    hidden: row.hidden,
+  }));
+}
+
+export async function createComment(input: {
+  confessionId: string;
+  deviceId: string;
+  body: string;
+  parentId?: string | null;
+}): Promise<CommentItem> {
+  const filtered = filterContent(input.body, "comment");
+  if (!filtered.ok) {
+    throw Object.assign(new Error(filtered.message), { status: 400, code: filtered.code });
+  }
+  if (!isUuid(input.confessionId)) throw Object.assign(new Error("Not found"), { status: 404 });
+  await ensureDevice(input.deviceId);
+  const confession = await sqlOne<{ id: string; device_id: string; hidden: boolean; deleted: boolean }>(
+    `select id, device_id, hidden, deleted from confessions where id = $1`,
+    [input.confessionId],
+  );
+  if (!confession || confession.deleted || confession.hidden) {
+    throw Object.assign(new Error("Not found"), { status: 404 });
+  }
+  if (input.parentId) {
+    const parent = await sqlOne<{ id: string; confession_id: string }>(
+      `select id, confession_id from comments where id = $1 and deleted = false`,
+      [input.parentId],
+    );
+    if (!parent || parent.confession_id !== input.confessionId) {
+      throw Object.assign(new Error("Reply target not found"), { status: 400 });
+    }
+  }
+  const id = randomUUID();
+  await sql(
+    `insert into comments (id, confession_id, device_id, parent_id, body)
+     values ($1, $2, $3, $4, $5)`,
+    [id, input.confessionId, input.deviceId, input.parentId ?? null, filtered.text],
+  );
+  await sql(
+    `update confessions set comment_count = (
+       select count(*) from comments where confession_id = $1 and deleted = false and hidden = false
+     ) where id = $1`,
+    [input.confessionId],
+  );
+  const items = await listComments(input.confessionId, input.deviceId);
+  const created = items.find((c) => c.id === id);
+  if (!created) throw new Error("Failed to create comment");
+  return created;
+}
+
+export async function deleteComment(id: string, deviceId: string): Promise<void> {
+  if (!isUuid(id)) throw Object.assign(new Error("Not found"), { status: 404 });
+  const row = await sqlOne<{ device_id: string; confession_id: string }>(
+    `select device_id, confession_id from comments where id = $1 and deleted = false`,
+    [id],
+  );
+  if (!row) throw Object.assign(new Error("Not found"), { status: 404 });
+  if (row.device_id !== deviceId) throw Object.assign(new Error("You can only delete your own comment"), { status: 403 });
+  await sql(`update comments set deleted = true where id = $1`, [id]);
+  await sql(
+    `update confessions set comment_count = (
+       select count(*) from comments where confession_id = $1 and deleted = false and hidden = false
+     ) where id = $1`,
+    [row.confession_id],
+  );
+}
+
+export async function reportTarget(input: {
+  targetType: "confession" | "comment";
+  targetId: string;
+  deviceId: string;
+  reason: string;
+}): Promise<{ hidden: boolean; reportCount: number }> {
+  if (!isReportReason(input.reason)) {
+    throw Object.assign(new Error("Unknown report reason"), { status: 400 });
+  }
+  if (!isUuid(input.targetId)) throw Object.assign(new Error("Not found"), { status: 404 });
+  await ensureDevice(input.deviceId);
+  if (input.targetType === "confession") {
+    const row = await sqlOne<{ id: string }>(
+      `select id from confessions where id = $1 and deleted = false`,
+      [input.targetId],
+    );
+    if (!row) throw Object.assign(new Error("Not found"), { status: 404 });
+  } else {
+    const row = await sqlOne<{ id: string }>(
+      `select id from comments where id = $1 and deleted = false`,
+      [input.targetId],
+    );
+    if (!row) throw Object.assign(new Error("Not found"), { status: 404 });
+  }
+
+  await sql(
+    `insert into reports (id, target_type, target_id, device_id, reason)
+     values ($1, $2, $3, $4, $5)
+     on conflict (target_type, target_id, device_id) do nothing`,
+    [randomUUID(), input.targetType, input.targetId, input.deviceId, input.reason],
+  );
+
+  const countRow = await sqlOne<{ n: number }>(
+    `select count(*)::int as n from reports where target_type = $1 and target_id = $2`,
+    [input.targetType, input.targetId],
+  );
+  const reportCount = Number(countRow?.n ?? 0);
+  const hidden = reportCount >= REPORT_HIDE_THRESHOLD;
+  if (input.targetType === "confession") {
+    await sql(`update confessions set report_count = $2, hidden = hidden or $3 where id = $1`, [
+      input.targetId,
+      reportCount,
+      hidden,
+    ]);
+  } else {
+    await sql(`update comments set report_count = $2, hidden = hidden or $3 where id = $1`, [
+      input.targetId,
+      reportCount,
+      hidden,
+    ]);
+    if (hidden) {
+      const comment = await sqlOne<{ confession_id: string }>(`select confession_id from comments where id = $1`, [
+        input.targetId,
+      ]);
+      if (comment) {
+        await sql(
+          `update confessions set comment_count = (
+             select count(*) from comments where confession_id = $1 and deleted = false and hidden = false
+           ) where id = $1`,
+          [comment.confession_id],
+        );
+      }
+    }
+  }
+  return { hidden, reportCount };
+}
+
+export async function listMine(deviceId: string): Promise<{
+  confessions: ConfessionCard[];
+  comments: Array<CommentItem & { confessionBody: string }>;
+}> {
+  const rows = await sql<ConfessionRow>(
+    `select c.*, d.alias
+     from confessions c join devices d on d.id = c.device_id
+     where c.device_id = $1 and c.deleted = false
+     order by c.created_at desc`,
+    [deviceId],
+  );
+  const comments = await sql<{
+    id: string;
+    confession_id: string;
+    parent_id: string | null;
+    body: string;
+    created_at: string | Date;
+    alias: string;
+    hidden: boolean;
+    confession_body: string;
+    confession_device: string;
+  }>(
+    `select cm.id, cm.confession_id, cm.parent_id, cm.body, cm.created_at, d.alias, cm.hidden,
+            c.body as confession_body, c.device_id as confession_device
+     from comments cm
+     join devices d on d.id = cm.device_id
+     join confessions c on c.id = cm.confession_id
+     where cm.device_id = $1 and cm.deleted = false and c.deleted = false
+     order by cm.created_at desc`,
+    [deviceId],
+  );
+  return {
+    confessions: await hydrate(rows, deviceId),
+    comments: comments.map((row) => ({
+      id: row.id,
+      confessionId: row.confession_id,
+      parentId: row.parent_id,
+      body: row.body,
+      alias: row.alias,
+      createdAt: iso(row.created_at),
+      isOp: row.confession_device === deviceId,
+      isMine: true,
+      hidden: row.hidden,
+      confessionBody: row.confession_body,
+    })),
+  };
+}
+
+export async function categoryCounts(): Promise<Array<{ category: string; n: number }>> {
+  return sql<{ category: string; n: number }>(
+    `select coalesce(category, 'Other') as category, count(*)::int as n
+     from confessions
+     where deleted = false and hidden = false
+     group by 1
+     order by n desc`,
+  );
+}
+
+export async function countryCounts(): Promise<Array<{ country_code: string; n: number }>> {
+  return sql<{ country_code: string; n: number }>(
+    `select country_code, count(*)::int as n
+     from confessions
+     where deleted = false and hidden = false and country_code is not null
+     group by 1
+     order by n desc`,
+  );
+}
