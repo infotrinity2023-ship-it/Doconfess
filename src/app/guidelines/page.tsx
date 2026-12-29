@@ -6,6 +6,7 @@ export default function GuidelinesPage() {
         <p>DoConfess is an 18+ anonymous board. Feel free to express yourself. You do not need an account. Your device gets a random alias.</p>
         <p className="text-white">No threats, no sexual content, no religion-related posts.</p>
         <p>Do not post phone numbers, emails, addresses, social handles, or real names. Do not identify yourself or anyone else.</p>
+        <p>Gossip mein asli naam ya pehchaan mat daalo, jaise &apos;meri colleague&apos; ya &apos;mera boss&apos; likho. No real names. Keep it anonymous.</p>
         <p>No harassment, hate, spam, doxxing, threats, sexual or explicit content, or sexual content involving minors. Report anything that crosses the line.</p>
         <p>
           Casual respectful lines are fine, like “Thank God”, “Oh my God”, “Bhagwan ka shukr hai”, “Inshallah”, “Mashallah”,

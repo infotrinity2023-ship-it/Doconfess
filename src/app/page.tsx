@@ -5,12 +5,14 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ConfessionCardView } from "@/components/confession-card";
 import { EmptyState } from "@/components/empty-state";
 import { FeedHero } from "@/components/feed-hero";
+import { GossipTopics, isMidnightHour, TypeTiles } from "@/components/type-tiles";
 import { useApp } from "@/components/providers";
 import { CATEGORIES } from "@/lib/categories";
 import { INTENT_META, INTENTS } from "@/lib/intents";
 import { api } from "@/lib/client";
 import { COUNTRIES } from "@/lib/countries";
 import { categoryLook } from "@/lib/look";
+import { isGossipTopic, isPostType, type GossipTopic, type PostType } from "@/lib/post-types";
 import type { ConfessionCard, FeedTab, TopRange } from "@/lib/types";
 
 const TABS: FeedTab[] = ["trending", "latest", "top"];
@@ -41,6 +43,11 @@ function FeedInner() {
   const [category, setCategory] = useState(search.get("category") ?? "");
   const [country, setCountry] = useState(search.get("country") ?? "");
   const [intent, setIntent] = useState(search.get("intent") ?? "");
+  const initialType = search.get("type") ?? "";
+  const [postType, setPostType] = useState<PostType | "">(isPostType(initialType) ? initialType : "");
+  const initialTopic = search.get("topic") ?? "";
+  const [topic, setTopic] = useState<GossipTopic | "">(isGossipTopic(initialTopic) ? initialTopic : "");
+  const [midnight, setMidnight] = useState(false);
   const [items, setItems] = useState<ConfessionCard[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,6 +65,8 @@ function FeedInner() {
       if (category) params.set("category", category);
       if (country) params.set("country", country);
       if (intent) params.set("intent", intent);
+      if (postType) params.set("type", postType);
+      if (postType === "gossip" && topic) params.set("topic", topic);
       if (next) params.set("cursor", next);
       try {
         const data = await api<{ items: ConfessionCard[]; nextCursor: string | null }>(`/api/feed?${params}`);
@@ -69,12 +78,23 @@ function FeedInner() {
         setLoading(false);
       }
     },
-    [tab, range, category, country, intent],
+    [tab, range, category, country, intent, postType, topic],
   );
 
   useEffect(() => {
     void load(null, true);
   }, [load]);
+
+  useEffect(() => {
+    setMidnight(isMidnightHour());
+  }, []);
+
+  const typeParam = search.get("type") ?? "";
+  const topicParam = search.get("topic") ?? "";
+  useEffect(() => {
+    setPostType(isPostType(typeParam) ? typeParam : "");
+    setTopic(isGossipTopic(topicParam) ? topicParam : "");
+  }, [typeParam, topicParam]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -116,7 +136,57 @@ function FeedInner() {
           {t("refreshing")}
         </p>
       )}
-      <FeedHero />
+      <div className="filter-row mb-3">
+        <button
+          className={`tap whitespace-nowrap rounded-full px-3 text-xs ${!postType ? "chip-on" : "chip"}`}
+          onClick={() => {
+            setPostType("");
+            setTopic("");
+          }}
+        >
+          {t("typeAll")}
+        </button>
+        {(["confess", "gossip", "vent", "life", "midnight", "unsent"] as PostType[]).map((type) => (
+          <button
+            key={type}
+            className={`tap whitespace-nowrap rounded-full px-3 text-xs ${postType === type ? "chip-on" : "chip"}`}
+            onClick={() => {
+              setPostType(type);
+              if (type !== "gossip") setTopic("");
+            }}
+          >
+            {type === "confess"
+              ? t("typeConfess")
+              : type === "gossip"
+                ? t("chipGossip")
+                : type === "vent"
+                  ? t("chipVent")
+                  : type === "life"
+                    ? t("chipLife")
+                    : type === "midnight"
+                      ? t("chipMidnight")
+                      : t("typeUnsent")}
+          </button>
+        ))}
+      </div>
+      {!postType && (
+        <div className="mb-4">
+          <TypeTiles
+            value={postType}
+            midnight={midnight}
+            onChange={(type) => {
+              setPostType(type);
+              setTopic("");
+            }}
+          />
+        </div>
+      )}
+      {postType === "gossip" && (
+        <div className="mb-3">
+          <GossipTopics value={topic} onChange={setTopic} />
+        </div>
+      )}
+      {!postType && <FeedHero />}
       <div className="tab-row mb-3 flex gap-1 border-b border-white/10">
         {TABS.map((key, index) => (
           <button

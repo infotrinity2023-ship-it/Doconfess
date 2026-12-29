@@ -17,6 +17,8 @@ export async function GET(request: Request) {
       category: url.searchParams.get("category"),
       country: url.searchParams.get("country"),
       intent: url.searchParams.get("intent"),
+      type: url.searchParams.get("type"),
+      topic: url.searchParams.get("topic"),
       cursor: url.searchParams.get("cursor"),
       deviceId: readDeviceId(request),
     });

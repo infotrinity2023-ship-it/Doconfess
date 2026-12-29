@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { IntentPicker } from "@/components/intent-picker";
+import { GossipTopics, TypeTiles } from "@/components/type-tiles";
 import { useApp } from "@/components/providers";
 import { StickerArt } from "@/components/sticker-art";
 import { StickerTray } from "@/components/sticker-tray";
@@ -12,6 +13,7 @@ import { api } from "@/lib/client";
 import { COUNTRIES } from "@/lib/countries";
 import { insertAtCursor } from "@/lib/insert-text";
 import { DEFAULT_INTENT, type Intent } from "@/lib/intents";
+import { allowsPoll, DEFAULT_POST_TYPE, needsStrictIdentity, type GossipTopic, type PostType } from "@/lib/post-types";
 import { categoryLook } from "@/lib/look";
 import type { StickerId } from "@/lib/stickers";
 import { graphemeLength, wordCount } from "@/lib/unicode";
@@ -26,6 +28,10 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [intent, setIntent] = useState<Intent>(DEFAULT_INTENT);
+  const [postType, setPostType] = useState<PostType>(DEFAULT_POST_TYPE);
+  const [gossipTopic, setGossipTopic] = useState<GossipTopic | "">("");
+  const [poll, setPoll] = useState(false);
+  const [pollText, setPollText] = useState("");
   const [category, setCategory] = useState("");
   const [country, setCountry] = useState("HIDDEN");
   const [stickerId, setStickerId] = useState<StickerId | null>(null);
@@ -83,6 +89,15 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
           category: category || null,
           countryCode: country,
           stickerId,
+          postType,
+          gossipTopic: postType === "gossip" ? gossipTopic || null : null,
+          poll: allowsPoll(postType) ? poll : false,
+          pollOptions: poll
+            ? pollText
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean)
+            : undefined,
         }),
       });
       if (onPosted) onPosted(card);
@@ -117,7 +132,13 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
 
   return (
     <div>
-      <IntentPicker value={intent} onChange={setIntent} />
+      <p className="mb-2 text-sm text-[var(--muted)]">{t("chooseType")}</p>
+      <TypeTiles value={postType} onChange={setPostType} />
+      {postType === "gossip" && <GossipTopics value={gossipTopic} onChange={setGossipTopic} />}
+      {needsStrictIdentity(postType) && <p className="mt-2 text-xs text-fuchsia-100/90">{t("gossipNote")}</p>}
+      <div className="mt-4">
+        <IntentPicker value={intent} onChange={setIntent} />
+      </div>
       <div className="mt-4 flex items-start gap-2">
         <input
           ref={titleRef}
@@ -135,7 +156,7 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
         ref={bodyRef}
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        placeholder={t("placeholder")}
+        placeholder={postType === "unsent" ? "Dear ..." : t("placeholder")}
         className="mt-2 min-h-40 w-full resize-none bg-transparent text-lg leading-8 outline-none placeholder:text-white/35"
       />
       <div className="mt-2 flex flex-col gap-2">
@@ -156,6 +177,23 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
           <button type="button" className="chip tap rounded-full px-3 text-xs" onClick={() => setStickerId(null)}>
             {t("removeSticker")}
           </button>
+        </div>
+      )}
+      {allowsPoll(postType) && (
+        <div className="mt-4 rounded-2xl border border-white/10 p-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={poll} onChange={(e) => setPoll(e.target.checked)} />
+            {t("addPoll")}
+          </label>
+          <p className="mt-1 text-xs text-[var(--muted)]">{t("pollHint")}</p>
+          {poll && (
+            <textarea
+              value={pollText}
+              onChange={(e) => setPollText(e.target.value)}
+              placeholder={t("customPoll")}
+              className="mt-2 min-h-20 w-full rounded-2xl border border-white/10 bg-white/5 p-3 text-sm outline-none"
+            />
+          )}
         </div>
       )}
       <p className="mt-3 text-sm text-[var(--muted)]">
@@ -214,7 +252,7 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
             ref={fullRef}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={t("placeholder")}
+            placeholder={postType === "unsent" ? "Dear ..." : t("placeholder")}
             className="w-full bg-transparent text-lg leading-8 outline-none placeholder:text-white/35"
             autoFocus
           />

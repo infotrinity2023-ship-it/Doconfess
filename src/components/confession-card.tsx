@@ -9,7 +9,9 @@ import { categoryLook } from "@/lib/look";
 import type { ConfessionCard as Card } from "@/lib/types";
 import { downloadShareCard } from "@/lib/share-card";
 import { isStickerId } from "@/lib/stickers";
+import { POST_TYPE_META } from "@/lib/post-types";
 import { wordCount } from "@/lib/unicode";
+import { PollBlock } from "./poll-block";
 import { AliasAvatar } from "./alias-avatar";
 import { IntentChip } from "./intent-chip";
 import { useApp } from "./providers";
@@ -45,6 +47,7 @@ export function ConfessionCardView({
   const [expanded, setExpanded] = useState(false);
   const country = countryOf(local.countryCode);
   const look = categoryLook(local.category);
+  const typeLook = POST_TYPE_META[local.postType] ?? POST_TYPE_META.confess;
   const words = wordCount(local.body);
   const minutes = Math.max(1, Math.ceil(words / 200));
   const long = !detail && (local.body.length > 220 || local.body.split("\n").length > 5 || words > 80);
@@ -138,7 +141,12 @@ export function ConfessionCardView({
   } as CSSProperties;
 
   return (
-    <article className={`confess-card stagger p-5 pl-6 ${detail ? "glow-border" : ""}`} style={cardStyle}>
+    <article
+      className={`confess-card stagger p-5 pl-6 ${detail ? "glow-border" : ""} ${local.postType === "unsent" ? "letter-card" : ""} ${
+        local.postType === "midnight" ? "type-tile-moon" : ""
+      }`}
+      style={{ ...cardStyle, boxShadow: `0 12px 30px ${typeLook.glow}` }}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <AliasAvatar alias={local.alias} size={detail ? 44 : 36} />
@@ -150,6 +158,24 @@ export function ConfessionCardView({
         {local.pinned && <span className="chip-on rounded-full px-2 py-1 text-xs">{t("pinned")}</span>}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+        <span className="rounded-full border border-white/10 bg-white/5 px-2 py-1">
+          {typeLook.icon} {t(typeLook.labelKey)}
+        </span>
+        {local.gossipTopic && (
+          <span className="rounded-full border border-fuchsia-200/20 bg-fuchsia-400/10 px-2 py-1">
+            {local.gossipTopic === "workplace"
+              ? t("topicWorkplace")
+              : local.gossipTopic === "relationship"
+                ? t("topicRelationship")
+                : local.gossipTopic === "family"
+                  ? t("topicFamily")
+                  : local.gossipTopic === "relatives"
+                    ? t("topicRelatives")
+                    : local.gossipTopic === "friends"
+                      ? t("topicFriends")
+                      : t("topicCollege")}
+          </span>
+        )}
         <IntentChip intent={local.intent} />
         {local.category && (
           <span className={`rounded-full border px-2 py-1 ${look.chip}`}>
@@ -173,9 +199,13 @@ export function ConfessionCardView({
         )}
       </div>
       <Link href={`/c/${local.id}`} className="mt-3 block">
-        <span className="quote-mark block" aria-hidden>
-          “
-        </span>
+        {local.postType === "unsent" ? (
+          <p className="letter-dear">Dear ...</p>
+        ) : (
+          <span className="quote-mark block" aria-hidden>
+            “
+          </span>
+        )}
         {local.title && (
           <h2 className={`font-serif leading-8 ${detail ? "text-4xl" : "text-2xl"}`}>{local.title}</h2>
         )}
@@ -198,6 +228,7 @@ export function ConfessionCardView({
         </div>
       )}
       {local.needsSupport && <SupportBanner />}
+      <PollBlock card={local} onChange={update} />
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {REACTIONS.map((emoji) => {
           const like = emoji === "❤️";
@@ -206,7 +237,7 @@ export function ConfessionCardView({
             <button
               key={emoji}
               onClick={() => react(emoji)}
-              aria-label={like ? `${t("like")} ${count}` : `${emoji} ${count}`}
+              aria-label={like ? `${t("like")} ${count}` : emoji === "☕" ? `${t("spill")} ${count}` : `${emoji} ${count}`}
               className={`reaction-pill tap ${like ? "like-btn" : ""} ${burst === emoji ? "bounce" : ""} ${
                 local.myReaction === emoji ? "chip-on" : "chip"
               }`}

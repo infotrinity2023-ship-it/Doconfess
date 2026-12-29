@@ -17,7 +17,7 @@ export function isCategory(value: string | null | undefined): value is Category 
   return !!value && (CATEGORIES as readonly string[]).includes(value);
 }
 
-export const REACTIONS = ["❤️", "😂", "😮", "😢", "🤗", "🔥"] as const;
+export const REACTIONS = ["❤️", "☕", "😂", "😮", "😢", "🤗", "🔥"] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
 export function isReaction(value: string | null | undefined): value is Reaction {

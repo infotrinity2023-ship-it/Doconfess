@@ -1,5 +1,6 @@
 import type { Category, Reaction } from "./categories";
 import type { Intent } from "./intents";
+import type { GossipTopic, PostType } from "./post-types";
 
 export type ConfessionCard = {
   id: string;
@@ -9,6 +10,14 @@ export type ConfessionCard = {
   category: Category | null;
   countryCode: string | null;
   stickerId: string | null;
+  postType: PostType;
+  gossipTopic: GossipTopic | null;
+  poll: {
+    options: string[];
+    counts: number[];
+    total: number;
+    myVote: number | null;
+  } | null;
   alias: string;
   createdAt: string;
   pinned: boolean;

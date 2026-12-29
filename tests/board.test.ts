@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetTestDb, sql, sqlOne } from "../src/lib/db";
-import { boardPulse, createComment, createConfession, listFeed, reportTarget, setReaction } from "../src/lib/queries";
+import { boardPulse, createComment, createConfession, listFeed, reportTarget, setReaction, votePoll } from "../src/lib/queries";
 import { isStickerId, parseStickerId } from "../src/lib/stickers";
 import { isIntent } from "../src/lib/intents";
 import { assertRateLimit, RateLimitError, recordRateEvent } from "../src/lib/rate-limit";
@@ -165,6 +165,54 @@ describe("board rules", () => {
     await expect(
       createConfession({ deviceId: await device(), body: `${story} extra` }),
     ).rejects.toThrow(/10,000 words/);
+  });
+
+  it("stores post types, spill reactions, and one poll vote per device", async () => {
+    const author = await device();
+    const post = await createConfession({
+      deviceId: author,
+      body: "Meri colleague ne boss ko blame kiya, office mein sab chup rahe.",
+      postType: "gossip",
+      gossipTopic: "workplace",
+      poll: true,
+    });
+    expect(post.postType).toBe("gossip");
+    expect(post.gossipTopic).toBe("workplace");
+    expect(post.poll?.options).toHaveLength(4);
+    const fan = await device();
+    const voted = await votePoll(post.id, fan, 0);
+    expect(voted.poll?.myVote).toBe(0);
+    expect(voted.poll?.counts[0]).toBe(1);
+    await expect(votePoll(post.id, fan, 1)).rejects.toThrow(/already voted/i);
+    const spilled = await setReaction(post.id, fan, "☕");
+    expect(spilled.myReaction).toBe("☕");
+    const feed = await listFeed({ tab: "latest", type: "gossip", deviceId: author });
+    expect(feed.items.some((item) => item.id === post.id)).toBe(true);
+  });
+
+  it("rejects real names on gossip posts and allows role words", async () => {
+    await expect(
+      createConfession({
+        deviceId: await device(),
+        body: "Rohan Sharma ne office mein scene kiya.",
+        postType: "gossip",
+        gossipTopic: "workplace",
+      }),
+    ).rejects.toThrow(/asli naam/i);
+    await expect(
+      createConfession({
+        deviceId: await device(),
+        body: "Call me on 9876543210 about the office drama.",
+        postType: "vent",
+      }),
+    ).rejects.toThrow(/asli naam/i);
+    const safe = await createConfession({
+      deviceId: await device(),
+      body: "Mera boss aur meri colleague dono chup rahe.",
+      postType: "gossip",
+      gossipTopic: "workplace",
+    });
+    expect(safe.postType).toBe("gossip");
   });
 
   it("lets the original poster comment with the same device", async () => {

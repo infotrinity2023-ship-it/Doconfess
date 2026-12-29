@@ -282,6 +282,80 @@ a.tap {
   resize: none;
 }
 
+.type-tile {
+  border-radius: 22px;
+  padding: 14px;
+  background: rgba(16, 12, 28, 0.72);
+  border: 1px solid rgba(196, 181, 253, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+.type-tile-on {
+  border-color: rgba(196, 181, 253, 0.7);
+  box-shadow: 0 0 22px rgba(167, 139, 250, 0.28);
+}
+
+.type-tile-moon {
+  background:
+    radial-gradient(circle at 88% 18%, rgba(191, 219, 254, 0.28), transparent 32%),
+    rgba(12, 16, 36, 0.88);
+  border-color: rgba(147, 197, 253, 0.45);
+}
+
+.letter-card {
+  background:
+    linear-gradient(180deg, rgba(255, 244, 230, 0.08), rgba(255, 255, 255, 0.03)),
+    rgba(28, 18, 16, 0.55);
+  border-color: rgba(253, 230, 138, 0.22);
+}
+
+.letter-dear {
+  font-family: var(--font-serif), Georgia, serif;
+  font-style: italic;
+  color: #fde68a;
+}
+
+.poll-block {
+  border-radius: 20px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.poll-option {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  padding: 10px 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.poll-option-on {
+  border-color: rgba(240, 171, 252, 0.55);
+}
+
+.poll-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, rgba(192, 132, 252, 0.35), rgba(244, 114, 182, 0.18));
+  transition: width 0.45s ease;
+}
+
+.drama-rail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.drama-rail > * {
+  flex: 0 0 220px;
+}
+
 .reaction-pill {
   position: relative;
   min-height: 44px;

@@ -14,6 +14,17 @@ import { filterContent, filterTitle } from "./filter";
 import { DEFAULT_INTENT, isIntent, type Intent } from "./intents";
 import { reviewText } from "./moderation";
 import { mentionsSelfHarm } from "./self-harm";
+import { gossipIdentityIssue } from "./gossip-safety";
+import {
+  allowsPoll,
+  DEFAULT_POLL_OPTIONS,
+  DEFAULT_POST_TYPE,
+  isGossipTopic,
+  isPostType,
+  needsStrictIdentity,
+  type GossipTopic,
+  type PostType,
+} from "./post-types";
 import { isStickerId, parseStickerId } from "./stickers";
 import type { CommentItem, ConfessionCard, FeedTab, TopRange } from "./types";
 
@@ -26,6 +37,9 @@ type ConfessionRow = {
   category: string | null;
   country_code: string | null;
   sticker_id: string | null;
+  post_type: string | null;
+  gossip_topic: string | null;
+  poll_options: string | null;
   created_at: string | Date;
   pinned: boolean;
   needs_support: boolean;
@@ -75,11 +89,24 @@ async function myReactions(ids: string[], deviceId: string | null): Promise<Map<
   return map;
 }
 
+function parsePollOptions(raw: string | null): string[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return null;
+    const options = parsed.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item));
+    return options.length >= 2 ? options.slice(0, 4) : null;
+  } catch {
+    return null;
+  }
+}
+
 function toCard(
   row: ConfessionRow,
   reactions: Record<string, number>,
   myReaction: Reaction | null,
   deviceId: string | null,
+  poll: ConfessionCard["poll"],
 ): ConfessionCard {
   return {
     id: row.id,
@@ -89,6 +116,9 @@ function toCard(
     category: isCategory(row.category) ? row.category : null,
     countryCode: row.country_code,
     stickerId: isStickerId(row.sticker_id) ? row.sticker_id : null,
+    postType: isPostType(row.post_type) ? row.post_type : DEFAULT_POST_TYPE,
+    gossipTopic: isGossipTopic(row.gossip_topic) ? row.gossip_topic : null,
+    poll,
     alias: row.alias,
     createdAt: iso(row.created_at),
     pinned: row.pinned,
@@ -103,10 +133,75 @@ function toCard(
   };
 }
 
+async function pollMap(rows: ConfessionRow[], deviceId: string | null): Promise<Map<string, ConfessionCard["poll"]>> {
+  const map = new Map<string, ConfessionCard["poll"]>();
+  const withPoll = rows.filter((row) => parsePollOptions(row.poll_options));
+  if (withPoll.length === 0) return map;
+  const ids = withPoll.map((row) => row.id);
+  const counts = await sql<{ confession_id: string; option_index: number; n: number }>(
+    `select confession_id, option_index, count(*)::int as n
+     from poll_votes where confession_id in (${placeholders(ids.length)})
+     group by confession_id, option_index`,
+    ids,
+  );
+  const mine = deviceId
+    ? await sql<{ confession_id: string; option_index: number }>(
+        `select confession_id, option_index from poll_votes
+         where device_id = $1 and confession_id in (${placeholders(ids.length, 2)})`,
+        [deviceId, ...ids],
+      )
+    : [];
+  const mineMap = new Map(mine.map((row) => [row.confession_id, Number(row.option_index)]));
+  for (const row of withPoll) {
+    const options = parsePollOptions(row.poll_options) ?? [];
+    const tallies = options.map((_, index) => {
+      const found = counts.find((item) => item.confession_id === row.id && Number(item.option_index) === index);
+      return Number(found?.n ?? 0);
+    });
+    map.set(row.id, {
+      options,
+      counts: tallies,
+      total: tallies.reduce((sum, n) => sum + n, 0),
+      myVote: mineMap.has(row.id) ? (mineMap.get(row.id) ?? null) : null,
+    });
+  }
+  return map;
+}
+
 async function hydrate(rows: ConfessionRow[], deviceId: string | null): Promise<ConfessionCard[]> {
   const ids = rows.map((r) => r.id);
-  const [counts, mine] = await Promise.all([reactionMap(ids), myReactions(ids, deviceId)]);
-  return rows.map((row) => toCard(row, counts.get(row.id) ?? {}, mine.get(row.id) ?? null, deviceId));
+  const [counts, mine, polls] = await Promise.all([reactionMap(ids), myReactions(ids, deviceId), pollMap(rows, deviceId)]);
+  return rows.map((row) =>
+    toCard(row, counts.get(row.id) ?? {}, mine.get(row.id) ?? null, deviceId, polls.get(row.id) ?? null),
+  );
+}
+
+function assertGossipSafe(text: string | null | undefined) {
+  if (!text) return;
+  const issue = gossipIdentityIssue(text);
+  if (issue) throw Object.assign(new Error(issue), { status: 400, code: "personal" });
+}
+
+function normalizePollOptions(raw: unknown, enabled: boolean, type: PostType): string[] | null {
+  if (!enabled) return null;
+  if (!allowsPoll(type)) {
+    throw Object.assign(new Error("Polls are only for gossip and vent posts."), { status: 400 });
+  }
+  const source = Array.isArray(raw) && raw.length > 0 ? raw : [...DEFAULT_POLL_OPTIONS];
+  const options = source
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean)
+    .slice(0, 4);
+  if (options.length < 2 || options.length > 4) {
+    throw Object.assign(new Error("Add between 2 and 4 short poll options."), { status: 400 });
+  }
+  for (const option of options) {
+    if (option.length > 40) throw Object.assign(new Error("Keep each poll option short."), { status: 400 });
+    const filtered = filterContent(option, "comment");
+    if (!filtered.ok) throw Object.assign(new Error(filtered.message), { status: 400, code: filtered.code });
+    assertGossipSafe(option);
+  }
+  return options;
 }
 
 export async function createConfession(input: {
@@ -117,15 +212,41 @@ export async function createConfession(input: {
   category?: string | null;
   countryCode?: string | null;
   stickerId?: string | null;
+  postType?: string | null;
+  gossipTopic?: string | null;
+  poll?: boolean;
+  pollOptions?: unknown;
 }): Promise<ConfessionCard> {
+  const postType: PostType = input.postType == null || input.postType === "" ? DEFAULT_POST_TYPE : (input.postType as PostType);
+  if (!isPostType(postType)) {
+    throw Object.assign(new Error("Choose a post type."), { status: 400 });
+  }
+  const gossipTopic: GossipTopic | null =
+    postType === "gossip" && input.gossipTopic ? (input.gossipTopic as GossipTopic) : null;
+  if (postType === "gossip" && input.gossipTopic && !isGossipTopic(input.gossipTopic)) {
+    throw Object.assign(new Error("Choose a gossip topic."), { status: 400 });
+  }
   const filtered = filterContent(input.body, "confession");
   if (!filtered.ok) {
-    throw Object.assign(new Error(filtered.message), { status: 400, code: filtered.code });
+    const message =
+      needsStrictIdentity(postType) && filtered.code === "personal"
+        ? "Gossip mein asli naam ya pehchaan mat daalo, jaise 'meri colleague' ya 'mera boss' likho."
+        : filtered.message;
+    throw Object.assign(new Error(message), { status: 400, code: filtered.code });
   }
   const titled = filterTitle(input.title);
   if (!titled.ok) {
-    throw Object.assign(new Error(titled.message), { status: 400, code: titled.code });
+    const message =
+      needsStrictIdentity(postType) && titled.code === "personal"
+        ? "Gossip mein asli naam ya pehchaan mat daalo, jaise 'meri colleague' ya 'mera boss' likho."
+        : titled.message;
+    throw Object.assign(new Error(message), { status: 400, code: titled.code });
   }
+  if (needsStrictIdentity(postType)) {
+    assertGossipSafe(filtered.text);
+    assertGossipSafe(titled.text);
+  }
+  const pollOptions = normalizePollOptions(input.pollOptions, !!input.poll, postType);
   const intent: Intent = input.intent == null || input.intent === "" ? DEFAULT_INTENT : (input.intent as Intent);
   if (!isIntent(intent)) {
     throw Object.assign(new Error("Choose what you would like from others."), { status: 400 });
@@ -147,8 +268,8 @@ export async function createConfession(input: {
   const device = await ensureDevice(input.deviceId);
   const id = randomUUID();
   await sql(
-    `insert into confessions (id, device_id, title, body, intent, category, country_code, needs_support, sticker_id, hidden, pending_review)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    `insert into confessions (id, device_id, title, body, intent, category, country_code, needs_support, sticker_id, hidden, pending_review, post_type, gossip_topic, poll_options)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
     [
       id,
       device.id,
@@ -161,6 +282,9 @@ export async function createConfession(input: {
       stickerId,
       pending,
       pending,
+      postType,
+      gossipTopic,
+      pollOptions ? JSON.stringify(pollOptions) : null,
     ],
   );
   if (pending) {
@@ -195,6 +319,8 @@ export async function listFeed(opts: {
   category?: string | null;
   country?: string | null;
   intent?: string | null;
+  type?: string | null;
+  topic?: string | null;
   cursor?: string | null;
   limit?: number;
   deviceId: string | null;
@@ -213,6 +339,14 @@ export async function listFeed(opts: {
   if (opts.intent && isIntent(opts.intent)) {
     params.push(opts.intent);
     where.push(`c.intent = $${params.length}`);
+  }
+  if (opts.type && isPostType(opts.type)) {
+    params.push(opts.type);
+    where.push(`c.post_type = $${params.length}`);
+  }
+  if (opts.topic && isGossipTopic(opts.topic)) {
+    params.push(opts.topic);
+    where.push(`c.gossip_topic = $${params.length}`);
   }
 
   let order = "c.pinned desc, c.created_at desc, c.id desc";
@@ -342,10 +476,25 @@ export async function createComment(input: {
   stickerId?: string | null;
 }): Promise<CommentItem> {
   const stickerId = parseStickerId(input.stickerId);
+  if (!isUuid(input.confessionId)) throw Object.assign(new Error("Not found"), { status: 404 });
+  await ensureDevice(input.deviceId);
+  const confession = await sqlOne<{ id: string; device_id: string; hidden: boolean; deleted: boolean; post_type: string | null }>(
+    `select id, device_id, hidden, deleted, post_type from confessions where id = $1`,
+    [input.confessionId],
+  );
+  if (!confession || confession.deleted || confession.hidden) {
+    throw Object.assign(new Error("Not found"), { status: 404 });
+  }
+  const strict = needsStrictIdentity(isPostType(confession.post_type) ? confession.post_type : DEFAULT_POST_TYPE);
   const filtered = filterContent(input.body, "comment", { allowEmpty: !!stickerId });
   if (!filtered.ok) {
-    throw Object.assign(new Error(filtered.message), { status: 400, code: filtered.code });
+    const message =
+      strict && filtered.code === "personal"
+        ? "Gossip mein asli naam ya pehchaan mat daalo, jaise 'meri colleague' ya 'mera boss' likho."
+        : filtered.message;
+    throw Object.assign(new Error(message), { status: 400, code: filtered.code });
   }
+  if (strict) assertGossipSafe(filtered.text);
   let pending = false;
   if (filtered.text) {
     const verdict = await reviewText(filtered.text);
@@ -353,15 +502,6 @@ export async function createComment(input: {
       throw Object.assign(new Error(verdict.hit.message), { status: 400, code: verdict.hit.reason });
     }
     pending = verdict.action === "pending";
-  }
-  if (!isUuid(input.confessionId)) throw Object.assign(new Error("Not found"), { status: 404 });
-  await ensureDevice(input.deviceId);
-  const confession = await sqlOne<{ id: string; device_id: string; hidden: boolean; deleted: boolean }>(
-    `select id, device_id, hidden, deleted from confessions where id = $1`,
-    [input.confessionId],
-  );
-  if (!confession || confession.deleted || confession.hidden) {
-    throw Object.assign(new Error("Not found"), { status: 404 });
   }
   if (input.parentId) {
     const parent = await sqlOne<{ id: string; confession_id: string }>(
@@ -533,10 +673,43 @@ export async function listMine(deviceId: string): Promise<{
   };
 }
 
+export async function votePoll(confessionId: string, deviceId: string, optionIndex: number): Promise<ConfessionCard> {
+  if (!isUuid(confessionId)) throw Object.assign(new Error("Not found"), { status: 404 });
+  await ensureDevice(deviceId);
+  const row = await sqlOne<{ poll_options: string | null; hidden: boolean; deleted: boolean }>(
+    `select poll_options, hidden, deleted from confessions where id = $1`,
+    [confessionId],
+  );
+  const options = parsePollOptions(row?.poll_options ?? null);
+  if (!row || row.deleted || row.hidden || !options) throw Object.assign(new Error("Not found"), { status: 404 });
+  if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= options.length) {
+    throw Object.assign(new Error("Choose a poll option."), { status: 400 });
+  }
+  const existing = await sqlOne<{ option_index: number }>(
+    `select option_index from poll_votes where confession_id = $1 and device_id = $2`,
+    [confessionId, deviceId],
+  );
+  if (existing) throw Object.assign(new Error("You already voted on this poll."), { status: 409 });
+  try {
+    await sql(`insert into poll_votes (confession_id, device_id, option_index) values ($1, $2, $3)`, [
+      confessionId,
+      deviceId,
+      optionIndex,
+    ]);
+  } catch {
+    throw Object.assign(new Error("You already voted on this poll."), { status: 409 });
+  }
+  const card = await getConfession(confessionId, deviceId);
+  if (!card) throw Object.assign(new Error("Not found"), { status: 404 });
+  return card;
+}
+
 export async function boardPulse(deviceId: string | null): Promise<{
   confessions: number;
   countries: number;
   spotlight: ConfessionCard[];
+  teaOfDay: ConfessionCard | null;
+  hotDrama: ConfessionCard[];
 }> {
   const stats = await sqlOne<{ confessions: number; countries: number }>(
     `select count(*)::int as confessions,
@@ -551,11 +724,39 @@ export async function boardPulse(deviceId: string | null): Promise<{
      order by (c.reaction_count + c.comment_count) desc, c.created_at desc
      limit 5`,
   );
+  const teaRows = await sql<ConfessionRow>(
+    `select c.*, d.alias
+     from confessions c join devices d on d.id = c.device_id
+     where c.deleted = false and c.hidden = false and c.post_type = 'gossip'
+       and c.created_at > now() - interval '1 day'
+     order by (c.reaction_count + c.comment_count) desc, c.created_at desc
+     limit 1`,
+  );
+  const dramaRows = await sql<ConfessionRow>(
+    `select c.*, d.alias
+     from confessions c join devices d on d.id = c.device_id
+     where c.deleted = false and c.hidden = false and c.post_type in ('gossip', 'vent')
+     order by (c.reaction_count + c.comment_count) desc, c.created_at desc
+     limit 8`,
+  );
+  const tea = teaRows[0] ? (await hydrate(teaRows, deviceId))[0] ?? null : null;
   return {
     confessions: Number(stats?.confessions ?? 0),
     countries: Number(stats?.countries ?? 0),
     spotlight: await hydrate(rows, deviceId),
+    teaOfDay: tea,
+    hotDrama: await hydrate(dramaRows, deviceId),
   };
+}
+
+export async function typeCounts(): Promise<Array<{ post_type: string; n: number }>> {
+  return sql<{ post_type: string; n: number }>(
+    `select coalesce(post_type, 'confess') as post_type, count(*)::int as n
+     from confessions
+     where deleted = false and hidden = false
+     group by 1
+     order by n desc`,
+  );
 }
 
 export async function categoryCounts(): Promise<Array<{ category: string; n: number }>> {

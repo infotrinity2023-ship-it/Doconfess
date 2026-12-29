@@ -13,6 +13,8 @@ type Pulse = {
   confessions: number;
   countries: number;
   spotlight: ConfessionCard[];
+  teaOfDay: ConfessionCard | null;
+  hotDrama: ConfessionCard[];
 };
 
 export function FeedHero() {
@@ -23,7 +25,7 @@ export function FeedHero() {
   useEffect(() => {
     api<Pulse>("/api/pulse")
       .then(setPulse)
-      .catch(() => setPulse({ confessions: 0, countries: 0, spotlight: [] }));
+      .catch(() => setPulse({ confessions: 0, countries: 0, spotlight: [], teaOfDay: null, hotDrama: [] }));
   }, []);
 
   useEffect(() => {
@@ -48,6 +50,26 @@ export function FeedHero() {
       <span className="hero-float right-4 top-8" aria-hidden>💬</span>
       <span className="hero-float bottom-2 left-8" aria-hidden>🫶</span>
       <div className="glass rounded-full px-4 py-3 text-center text-sm text-fuchsia-50">{countLine}</div>
+      {pulse?.teaOfDay && (
+        <Link href={`/c/${pulse.teaOfDay.id}`} className="glass block rounded-[28px] p-4">
+          <p className="text-xs uppercase tracking-[0.18em] text-fuchsia-200/80">☕ {t("teaOfDay")}</p>
+          {pulse.teaOfDay.title && <h2 className="font-serif mt-2 text-xl">{pulse.teaOfDay.title}</h2>}
+          <p className="mt-1 line-clamp-3 text-sm leading-6">“{pulse.teaOfDay.body}”</p>
+        </Link>
+      )}
+      {(pulse?.hotDrama.length ?? 0) > 0 && (
+        <div>
+          <p className="mb-2 text-sm text-fuchsia-100">{t("hotDrama")}</p>
+          <div className="drama-rail">
+            {pulse?.hotDrama.map((item) => (
+              <Link key={item.id} href={`/c/${item.id}`} className="glass rounded-3xl p-3">
+                <p className="text-xs text-[var(--muted)]">{item.alias}</p>
+                <p className="mt-1 line-clamp-3 text-sm leading-6">{item.title || item.body}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       {card && (
         <Link
           href={`/c/${card.id}`}
