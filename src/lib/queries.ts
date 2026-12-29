@@ -485,6 +485,31 @@ export async function listMine(deviceId: string): Promise<{
   };
 }
 
+export async function boardPulse(deviceId: string | null): Promise<{
+  confessions: number;
+  countries: number;
+  spotlight: ConfessionCard[];
+}> {
+  const stats = await sqlOne<{ confessions: number; countries: number }>(
+    `select count(*)::int as confessions,
+            count(distinct country_code)::int as countries
+     from confessions
+     where deleted = false and hidden = false`,
+  );
+  const rows = await sql<ConfessionRow>(
+    `select c.*, d.alias
+     from confessions c join devices d on d.id = c.device_id
+     where c.deleted = false and c.hidden = false
+     order by (c.reaction_count + c.comment_count) desc, c.created_at desc
+     limit 5`,
+  );
+  return {
+    confessions: Number(stats?.confessions ?? 0),
+    countries: Number(stats?.countries ?? 0),
+    spotlight: await hydrate(rows, deviceId),
+  };
+}
+
 export async function categoryCounts(): Promise<Array<{ category: string; n: number }>> {
   return sql<{ category: string; n: number }>(
     `select coalesce(category, 'Other') as category, count(*)::int as n

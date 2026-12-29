@@ -1,7 +1,7 @@
 export default function GuidelinesPage() {
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="text-3xl font-semibold">Community guidelines</h1>
+      <h1 className="font-serif text-4xl">Community guidelines</h1>
       <div className="glass mt-5 space-y-4 rounded-[28px] p-6 text-sm leading-7 text-[var(--muted)]">
         <p>Confess Globe is an 18+ anonymous board. You do not need an account. Your device gets a random alias.</p>
         <p>Do not post phone numbers, emails, addresses, social handles, or real names. Do not identify yourself or anyone else.</p>

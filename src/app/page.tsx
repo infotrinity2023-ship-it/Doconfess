@@ -1,20 +1,35 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ConfessionCardView } from "@/components/confession-card";
+import { EmptyState } from "@/components/empty-state";
+import { FeedHero } from "@/components/feed-hero";
 import { useApp } from "@/components/providers";
 import { CATEGORIES } from "@/lib/categories";
 import { INTENT_META, INTENTS } from "@/lib/intents";
 import { api } from "@/lib/client";
 import { COUNTRIES } from "@/lib/countries";
+import { categoryLook } from "@/lib/look";
 import type { ConfessionCard, FeedTab, TopRange } from "@/lib/types";
+
+const TABS: FeedTab[] = ["trending", "latest", "top"];
 
 export default function FeedPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-[var(--muted)]">…</p>}>
+    <Suspense fallback={<FeedSkeleton />}>
       <FeedInner />
     </Suspense>
+  );
+}
+
+function FeedSkeleton() {
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <div className="skeleton" />
+      <div className="skeleton" />
+      <div className="skeleton" />
+    </div>
   );
 }
 
@@ -30,6 +45,10 @@ function FeedInner() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [pull, setPull] = useState(0);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [underline, setUnderline] = useState({ left: 0, width: 0 });
+  const startY = useRef<number | null>(null);
 
   const load = useCallback(
     async (next?: string | null, replace = false) => {
@@ -68,82 +87,138 @@ function FeedInner() {
     return () => window.removeEventListener("scroll", onScroll);
   }, [cursor, load, loading]);
 
+  useEffect(() => {
+    const index = TABS.indexOf(tab);
+    const el = tabRefs.current[index];
+    if (!el) return;
+    setUnderline({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [tab]);
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <div className="mb-5">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          <span className="gradient-text">Confess Globe</span>
-        </h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">{t("tagline")}</p>
-      </div>
-      <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
-        {(["trending", "latest", "top"] as FeedTab[]).map((key) => (
-          <button key={key} className={`rounded-full px-3 py-1.5 text-sm ${tab === key ? "chip-on" : "chip"}`} onClick={() => setTab(key)}>
+    <div
+      className="mx-auto max-w-2xl"
+      onTouchStart={(event) => {
+        if (window.scrollY <= 0) startY.current = event.touches[0]?.clientY ?? null;
+      }}
+      onTouchMove={(event) => {
+        if (startY.current == null) return;
+        const delta = (event.touches[0]?.clientY ?? startY.current) - startY.current;
+        if (delta > 0 && window.scrollY <= 0) setPull(Math.min(delta, 90));
+      }}
+      onTouchEnd={() => {
+        if (pull > 64) void load(null, true);
+        setPull(0);
+        startY.current = null;
+      }}
+    >
+      {pull > 8 && (
+        <p className="mb-2 text-center text-xs text-fuchsia-200" style={{ transform: `translateY(${pull / 4}px)` }}>
+          {t("refreshing")}
+        </p>
+      )}
+      <FeedHero />
+      <div className="tab-row mb-3 flex gap-1 border-b border-white/10">
+        {TABS.map((key, index) => (
+          <button
+            key={key}
+            ref={(node) => {
+              tabRefs.current[index] = node;
+            }}
+            className={`tap px-3 text-sm ${tab === key ? "text-white" : "text-[var(--muted)]"}`}
+            onClick={() => setTab(key)}
+          >
             {t(key)}
           </button>
         ))}
+        <span className="tab-underline" style={{ width: underline.width, transform: `translateX(${underline.left}px)` }} />
       </div>
       {tab === "top" && (
         <div className="mb-3 flex gap-2">
           {(["today", "week", "all"] as TopRange[]).map((key) => (
-            <button key={key} className={`rounded-full px-3 py-1 text-xs ${range === key ? "chip-on" : "chip"}`} onClick={() => setRange(key)}>
+            <button
+              key={key}
+              className={`tap rounded-full px-3 text-xs ${range === key ? "chip-on" : "chip"}`}
+              onClick={() => setRange(key)}
+            >
               {key === "all" ? t("allTime") : t(key)}
             </button>
           ))}
         </div>
       )}
-      <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
-        <button className={`rounded-full px-3 py-1 text-xs ${!intent ? "chip-on" : "chip"}`} onClick={() => setIntent("")}>
+      <div className="filter-row mb-3">
+        <button className={`tap whitespace-nowrap rounded-full px-3 text-xs ${!intent ? "chip-on" : "chip"}`} onClick={() => setIntent("")}>
           {t("allIntents")}
         </button>
         {INTENTS.map((item) => (
           <button
             key={item}
-            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs ${intent === item ? "chip-on" : "chip"}`}
+            className={`tap whitespace-nowrap rounded-full px-3 text-xs ${intent === item ? "chip-on" : "chip"}`}
             onClick={() => setIntent(item)}
           >
             {INTENT_META[item].icon} {t(INTENT_META[item].labelKey)}
           </button>
         ))}
       </div>
-      <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
-        <button className={`rounded-full px-3 py-1 text-xs ${!category ? "chip-on" : "chip"}`} onClick={() => setCategory("")}>
+      <div className="filter-row mb-3">
+        <button
+          className={`tap whitespace-nowrap rounded-full px-3 text-xs ${!category ? "chip-on" : "chip"}`}
+          onClick={() => setCategory("")}
+        >
           {t("allCategories")}
         </button>
-        {CATEGORIES.map((item) => (
-          <button key={item} className={`whitespace-nowrap rounded-full px-3 py-1 text-xs ${category === item ? "chip-on" : "chip"}`} onClick={() => setCategory(item)}>
-            {item}
-          </button>
-        ))}
+        {CATEGORIES.map((item) => {
+          const look = categoryLook(item);
+          return (
+            <button
+              key={item}
+              className={`chip tap whitespace-nowrap rounded-full border px-3 text-xs ${category === item ? "chip-on" : look.chip}`}
+              onClick={() => setCategory(item)}
+            >
+              {look.emoji} {item}
+            </button>
+          );
+        })}
       </div>
-      <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-        <button className={`rounded-full px-3 py-1 text-xs ${!country ? "chip-on" : "chip"}`} onClick={() => setCountry("")}>
+      <div className="filter-row mb-5">
+        <button
+          className={`tap whitespace-nowrap rounded-full px-3 text-xs ${!country ? "chip-on" : "chip"}`}
+          onClick={() => setCountry("")}
+        >
           {t("allCountries")}
         </button>
         {myCountry && (
-          <button className={`rounded-full px-3 py-1 text-xs ${country === myCountry ? "chip-on" : "chip"}`} onClick={() => setCountry(myCountry)}>
+          <button
+            className={`tap whitespace-nowrap rounded-full px-3 text-xs ${country === myCountry ? "chip-on" : "chip"}`}
+            onClick={() => setCountry(myCountry)}
+          >
             {t("nearMe")}
           </button>
         )}
         {COUNTRIES.map((item) => (
-          <button key={item.code} className={`whitespace-nowrap rounded-full px-3 py-1 text-xs ${country === item.code ? "chip-on" : "chip"}`} onClick={() => setCountry(item.code)}>
+          <button
+            key={item.code}
+            className={`tap whitespace-nowrap rounded-full px-3 text-xs ${country === item.code ? "chip-on" : "chip"}`}
+            onClick={() => setCountry(item.code)}
+          >
             {item.flag} {item.name}
           </button>
         ))}
       </div>
       {error && <p className="mb-3 text-sm text-rose-300">{error}</p>}
+      {loading && items.length === 0 && <FeedSkeleton />}
       <div className="space-y-4">
-        {items.map((card) => (
+        {items.map((card, index) => (
           <ConfessionCardView
             key={card.id}
             card={card}
+            index={index}
             onChange={(next) => setItems((prev) => prev.map((item) => (item.id === next.id ? next : item)))}
           />
         ))}
       </div>
-      {!loading && items.length === 0 && <p className="py-10 text-center text-sm text-[var(--muted)]">{t("empty")}</p>}
+      {!loading && items.length === 0 && <EmptyState title={t("emptyTitle")} body={t("empty")} />}
       {cursor && (
-        <button className="gradient-btn mt-5 w-full rounded-2xl py-3" onClick={() => load(cursor, false)} disabled={loading}>
+        <button className="gradient-btn tap mt-5 w-full rounded-2xl py-3" onClick={() => load(cursor, false)} disabled={loading}>
           {t("loadMore")}
         </button>
       )}

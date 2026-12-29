@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AliasAvatar } from "@/components/alias-avatar";
 import { ConfessionCardView } from "@/components/confession-card";
+import { EmptyState } from "@/components/empty-state";
 import { useApp } from "@/components/providers";
 import { api } from "@/lib/client";
 import type { CommentItem, ConfessionCard } from "@/lib/types";
@@ -13,6 +15,7 @@ export default function MyPage() {
   const [confessions, setConfessions] = useState<ConfessionCard[]>([]);
   const [comments, setComments] = useState<Array<CommentItem & { confessionBody: string }>>([]);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   async function load() {
     const data = await api<{
@@ -23,10 +26,11 @@ export default function MyPage() {
     setAlias(data.alias);
     setConfessions(data.confessions);
     setComments(data.comments);
+    setLoaded(true);
   }
 
   useEffect(() => {
-    load().catch(() => undefined);
+    load().catch(() => setLoaded(true));
   }, []);
 
   async function deleteComment(id: string) {
@@ -37,20 +41,26 @@ export default function MyPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="text-3xl font-semibold">{t("my")}</h1>
-      <p className="mt-1 text-sm text-fuchsia-200">{alias}</p>
+      <h1 className="font-serif text-4xl">{t("my")}</h1>
+      {alias && (
+        <div className="mt-3 flex items-center gap-3">
+          <AliasAvatar alias={alias} size={44} />
+          <p className="text-sm text-fuchsia-200">{alias}</p>
+        </div>
+      )}
       <h2 className="mt-6 text-lg">{t("myConfessions")}</h2>
       <div className="mt-3 space-y-4">
-        {confessions.map((card) => (
-          <ConfessionCardView key={card.id} card={card} />
+        {!loaded && <div className="skeleton" />}
+        {confessions.map((card, index) => (
+          <ConfessionCardView key={card.id} card={card} index={index} />
         ))}
-        {confessions.length === 0 && <p className="text-sm text-[var(--muted)]">{t("empty")}</p>}
+        {loaded && confessions.length === 0 && <EmptyState title={t("emptyMyTitle")} body={t("emptyMyBody")} />}
       </div>
       <h2 className="mt-8 text-lg">{t("myComments")}</h2>
       <div className="mt-3 space-y-3">
         {comments.map((comment) => (
           <div key={comment.id} className="glass rounded-3xl p-4">
-            <p className="text-sm">{comment.body}</p>
+            <p className="text-sm leading-6">{comment.body}</p>
             <Link href={`/c/${comment.confessionId}`} className="mt-2 block text-xs text-[var(--muted)]">
               {comment.confessionBody.slice(0, 80)}
             </Link>
@@ -58,21 +68,22 @@ export default function MyPage() {
               <div className="mt-2 text-sm">
                 <p>{t("confirmDelete")}</p>
                 <div className="mt-2 flex gap-2">
-                  <button className="gradient-btn rounded-full px-3 py-1" onClick={() => deleteComment(comment.id)}>
+                  <button className="gradient-btn tap rounded-full px-3" onClick={() => deleteComment(comment.id)}>
                     {t("confirm")}
                   </button>
-                  <button className="chip rounded-full px-3 py-1" onClick={() => setConfirmId(null)}>
+                  <button className="chip tap rounded-full px-3" onClick={() => setConfirmId(null)}>
                     {t("cancel")}
                   </button>
                 </div>
               </div>
             ) : (
-              <button className="chip mt-2 rounded-full px-3 py-1 text-xs" onClick={() => setConfirmId(comment.id)}>
+              <button className="chip tap mt-2 rounded-full px-3 text-xs" onClick={() => setConfirmId(comment.id)}>
                 {t("delete")}
               </button>
             )}
           </div>
         ))}
+        {loaded && comments.length === 0 && <p className="text-sm text-[var(--muted)]">{t("emptyMyBody")}</p>}
       </div>
     </div>
   );

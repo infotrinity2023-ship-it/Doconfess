@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { useApp } from "@/components/providers";
 
 type Queue = {
@@ -56,11 +57,11 @@ export default function AdminPage() {
     await refresh();
   }
 
-  if (enabled === null) return <p>…</p>;
+  if (enabled === null) return <div className="skeleton mx-auto max-w-lg" />;
   if (!enabled) {
     return (
       <div className="glass mx-auto max-w-lg rounded-[28px] p-6">
-        <h1 className="text-2xl font-semibold">{t("admin")}</h1>
+        <h1 className="font-serif text-3xl">{t("admin")}</h1>
         <p className="mt-3 text-sm text-[var(--muted)]">{t("adminDisabled")}</p>
       </div>
     );
@@ -68,16 +69,16 @@ export default function AdminPage() {
   if (!signedIn) {
     return (
       <div className="glass mx-auto max-w-lg rounded-[28px] p-6">
-        <h1 className="text-2xl font-semibold">{t("admin")}</h1>
+        <h1 className="font-serif text-3xl">{t("admin")}</h1>
         <input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder={t("adminPassword")}
-          className="mt-4 w-full rounded-2xl border border-white/10 bg-white/5 px-3 py-2"
+          className="mt-4 w-full rounded-2xl border border-white/10 bg-white/5 px-3 py-3"
         />
         {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
-        <button className="gradient-btn mt-4 w-full rounded-2xl py-2" onClick={login}>
+        <button className="gradient-btn tap mt-4 w-full rounded-2xl" onClick={login}>
           {t("signIn")}
         </button>
       </div>
@@ -86,25 +87,28 @@ export default function AdminPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl font-semibold">{t("admin")}</h1>
+      <h1 className="font-serif text-4xl">{t("admin")}</h1>
       <div className="mt-5 space-y-3">
         {(queue?.confessions.length ?? 0) === 0 && (queue?.comments.length ?? 0) === 0 && (
-          <p className="text-sm text-[var(--muted)]">{t("noReports")}</p>
+          <EmptyState title={t("noReports")} body={t("empty")} />
         )}
         {queue?.confessions.map((item) => (
           <div key={item.id} className="glass rounded-3xl p-4">
-            <p className="text-sm">{item.body}</p>
+            <p className="text-sm leading-6">{item.body}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">
               {item.alias} · {item.report_count} reports {item.hidden ? "· hidden" : ""} {item.pinned ? "· pinned" : ""}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act("restore", "confession", item.id)}>
+              <button className="chip tap rounded-full px-3 text-xs" onClick={() => act("restore", "confession", item.id)}>
                 {t("restore")}
               </button>
-              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act("delete", "confession", item.id)}>
+              <button className="chip tap rounded-full px-3 text-xs" onClick={() => act("delete", "confession", item.id)}>
                 {t("delete")}
               </button>
-              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act(item.pinned ? "unpin" : "pin", "confession", item.id)}>
+              <button
+                className="chip tap rounded-full px-3 text-xs"
+                onClick={() => act(item.pinned ? "unpin" : "pin", "confession", item.id)}
+              >
                 {item.pinned ? t("unpin") : t("pin")}
               </button>
             </div>
@@ -112,15 +116,15 @@ export default function AdminPage() {
         ))}
         {queue?.comments.map((item) => (
           <div key={item.id} className="glass rounded-3xl p-4">
-            <p className="text-sm">{item.body}</p>
+            <p className="text-sm leading-6">{item.body}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">
               Comment · {item.alias} · {item.report_count} reports
             </p>
             <div className="mt-2 flex gap-2">
-              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act("restore", "comment", item.id)}>
+              <button className="chip tap rounded-full px-3 text-xs" onClick={() => act("restore", "comment", item.id)}>
                 {t("restore")}
               </button>
-              <button className="chip rounded-full px-3 py-1 text-xs" onClick={() => act("delete", "comment", item.id)}>
+              <button className="chip tap rounded-full px-3 text-xs" onClick={() => act("delete", "comment", item.id)}>
                 {t("delete")}
               </button>
             </div>

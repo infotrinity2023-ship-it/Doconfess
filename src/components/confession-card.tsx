@@ -1,35 +1,58 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { REACTIONS, REPORT_REASONS } from "@/lib/categories";
 import { api, timeAgo } from "@/lib/client";
 import { countryOf } from "@/lib/countries";
+import { categoryLook } from "@/lib/look";
 import type { ConfessionCard as Card } from "@/lib/types";
 import { downloadShareCard } from "@/lib/share-card";
+import { AliasAvatar } from "./alias-avatar";
+import { IntentChip } from "./intent-chip";
 import { useApp } from "./providers";
 import { SupportBanner } from "./support-banner";
-import { IntentChip } from "./intent-chip";
+
+const BURST = [
+  { dx: "18px", dy: "-16px" },
+  { dx: "-16px", dy: "-14px" },
+  { dx: "20px", dy: "10px" },
+  { dx: "-18px", dy: "12px" },
+  { dx: "2px", dy: "-22px" },
+  { dx: "-4px", dy: "20px" },
+];
 
 export function ConfessionCardView({
   card,
   onChange,
   detail,
+  index = 0,
 }: {
   card: Card;
   onChange?: (card: Card) => void;
   detail?: boolean;
+  index?: number;
 }) {
   const { t, lang } = useApp();
   const [local, setLocal] = useState(card);
   const [reportOpen, setReportOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [toast, setToast] = useState("");
+  const [burst, setBurst] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const country = countryOf(local.countryCode);
+  const look = categoryLook(local.category);
+  const long = !detail && (local.body.length > 220 || local.body.split("\n").length > 5);
 
   useEffect(() => {
     setLocal(card);
   }, [card]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(""), 2200);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
   function update(next: Card) {
     setLocal(next);
@@ -37,6 +60,8 @@ export function ConfessionCardView({
   }
 
   async function react(emoji: string) {
+    setBurst(emoji);
+    window.setTimeout(() => setBurst(null), 550);
     const previous = local;
     const nextEmoji = local.myReaction === emoji ? null : emoji;
     const reactions = { ...local.reactions };
@@ -100,57 +125,101 @@ export function ConfessionCardView({
 
   if (!local.body) return null;
 
+  const cardStyle = {
+    "--card-from": look.from,
+    "--card-to": look.to,
+    "--card-glow": look.glow,
+    animationDelay: `${Math.min(index, 8) * 45}ms`,
+  } as CSSProperties;
+
   return (
-    <article className="glass fade-up rounded-[28px] p-5">
+    <article className={`confess-card stagger p-5 pl-6 ${detail ? "glow-border" : ""}`} style={cardStyle}>
       <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-          {local.pinned && <span className="chip-on rounded-full px-2 py-0.5">Pinned</span>}
-          <IntentChip intent={local.intent} />
-          {local.category && <span className="chip rounded-full px-2 py-0.5">{local.category}</span>}
-          {country && (
-            <span className="chip rounded-full px-2 py-0.5">
-              {country.flag} {country.name}
-            </span>
-          )}
-          {local.hidden && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-amber-100">{t("underReview")}</span>}
+        <div className="flex min-w-0 items-center gap-2">
+          <AliasAvatar alias={local.alias} size={detail ? 44 : 36} />
+          <div className="min-w-0">
+            <p className="truncate text-xs text-fuchsia-100/90">{local.alias}</p>
+            <p className="text-[11px] text-[var(--muted)]">{timeAgo(local.createdAt, lang)}</p>
+          </div>
         </div>
-        <span className="text-xs text-[var(--muted)]">{timeAgo(local.createdAt, lang)}</span>
+        {local.pinned && <span className="chip-on rounded-full px-2 py-1 text-xs">{t("pinned")}</span>}
       </div>
-      <Link href={`/c/${local.id}`} className="mt-4 block">
-        {local.title && <h2 className={`font-semibold leading-7 ${detail ? "text-2xl" : "text-lg"}`}>{local.title}</h2>}
-        <p className={`whitespace-pre-wrap leading-7 ${local.title ? "mt-2" : ""} ${detail ? "text-xl" : "text-[17px]"}`}>{local.body}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+        <IntentChip intent={local.intent} />
+        {local.category && (
+          <span className={`rounded-full border px-2 py-1 ${look.chip}`}>
+            {look.emoji} {local.category}
+          </span>
+        )}
+        {country && (
+          <span className="chip rounded-full px-2 py-1">
+            {country.flag} {country.name}
+          </span>
+        )}
+        {local.hidden && <span className="rounded-full bg-amber-400/15 px-2 py-1 text-amber-100">{t("underReview")}</span>}
+      </div>
+      <Link href={`/c/${local.id}`} className="mt-3 block">
+        <span className="quote-mark block" aria-hidden>
+          “
+        </span>
+        {local.title && (
+          <h2 className={`font-serif leading-8 ${detail ? "text-4xl" : "text-2xl"}`}>{local.title}</h2>
+        )}
+        <p
+          className={`whitespace-pre-wrap leading-8 ${local.title ? "mt-2" : ""} ${
+            detail ? "font-serif text-2xl" : "text-[17px]"
+          } ${long && !expanded ? "clamp-fade" : ""}`}
+        >
+          {local.body}
+        </p>
       </Link>
-      <p className="mt-3 text-xs text-fuchsia-200/80">{local.alias}</p>
+      {long && (
+        <button className="tap mt-1 text-sm text-fuchsia-200" onClick={() => setExpanded((v) => !v)}>
+          {expanded ? t("readLess") : t("readMore")}
+        </button>
+      )}
       {local.needsSupport && <SupportBanner />}
       <div className="mt-4 flex flex-wrap gap-2">
         {REACTIONS.map((emoji) => (
           <button
             key={emoji}
             onClick={() => react(emoji)}
-            className={`rounded-full px-2.5 py-1 text-sm ${local.myReaction === emoji ? "chip-on" : "chip"}`}
+            className={`reaction-pill tap ${burst === emoji ? "bounce" : ""} ${
+              local.myReaction === emoji ? "chip-on" : "chip"
+            }`}
           >
-            {emoji} {local.reactions[emoji] ? local.reactions[emoji] : ""}
+            {emoji}{" "}
+            <span key={local.reactions[emoji] ?? 0} className="count-pop">
+              {local.reactions[emoji] ? local.reactions[emoji] : ""}
+            </span>
+            {burst === emoji && (
+              <span className="burst">
+                {BURST.map((dot, i) => (
+                  <i key={i} style={{ "--dx": dot.dx, "--dy": dot.dy } as CSSProperties} />
+                ))}
+              </span>
+            )}
           </button>
         ))}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-        <Link href={`/c/${local.id}`} className="chip rounded-full px-3 py-1.5">
+        <Link href={`/c/${local.id}`} className="chip tap rounded-full px-3">
           {t("comments")} · {local.commentCount}
         </Link>
-        <button className="chip rounded-full px-3 py-1.5" onClick={share}>
+        <button className="chip tap rounded-full px-3" onClick={share}>
           {t("share")}
         </button>
-        <button className="chip rounded-full px-3 py-1.5" onClick={() => downloadShareCard(local)}>
+        <button className="chip tap rounded-full px-3" onClick={() => downloadShareCard(local)}>
           {t("shareImage")}
         </button>
-        <button className="chip rounded-full px-3 py-1.5" onClick={copyLink}>
+        <button className="chip tap rounded-full px-3" onClick={copyLink}>
           {t("copyLink")}
         </button>
-        <button className="chip rounded-full px-3 py-1.5" onClick={() => setReportOpen((v) => !v)}>
+        <button className="chip tap rounded-full px-3" onClick={() => setReportOpen((v) => !v)}>
           {t("report")}
         </button>
         {local.isMine && (
-          <button className="chip rounded-full px-3 py-1.5" onClick={() => setConfirmDelete(true)}>
+          <button className="chip tap rounded-full px-3" onClick={() => setConfirmDelete(true)}>
             {t("delete")}
           </button>
         )}
@@ -160,7 +229,7 @@ export function ConfessionCardView({
           <p className="text-sm">{t("reportTitle")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {REPORT_REASONS.map((reason) => (
-              <button key={reason} className="chip rounded-full px-3 py-1 text-xs" onClick={() => report(reason)}>
+              <button key={reason} className="chip tap rounded-full px-3 text-xs" onClick={() => report(reason)}>
                 {t(reason)}
               </button>
             ))}
@@ -171,16 +240,16 @@ export function ConfessionCardView({
         <div className="mt-3 rounded-2xl border border-rose-300/20 bg-rose-400/10 p-3 text-sm">
           <p>{t("confirmDelete")}</p>
           <div className="mt-2 flex gap-2">
-            <button className="gradient-btn rounded-full px-3 py-1.5" onClick={remove}>
+            <button className="gradient-btn tap rounded-full px-3" onClick={remove}>
               {t("confirm")}
             </button>
-            <button className="chip rounded-full px-3 py-1.5" onClick={() => setConfirmDelete(false)}>
+            <button className="chip tap rounded-full px-3" onClick={() => setConfirmDelete(false)}>
               {t("cancel")}
             </button>
           </div>
         </div>
       )}
-      {toast && <p className="mt-2 text-xs text-fuchsia-200">{toast}</p>}
+      {toast && <div className="toast">{toast}</div>}
     </article>
   );
 }

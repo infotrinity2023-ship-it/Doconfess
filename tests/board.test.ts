@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetTestDb, sql, sqlOne } from "../src/lib/db";
-import { createComment, createConfession, listFeed, reportTarget, setReaction } from "../src/lib/queries";
+import { boardPulse, createComment, createConfession, listFeed, reportTarget, setReaction } from "../src/lib/queries";
 import { isIntent } from "../src/lib/intents";
 import { assertRateLimit, RateLimitError, recordRateEvent } from "../src/lib/rate-limit";
 
@@ -92,6 +92,25 @@ describe("board rules", () => {
     expect(feed.items.some((item) => item.id === post.id)).toBe(true);
     const other = await listFeed({ tab: "latest", intent: "need_advice", deviceId: author });
     expect(other.items.some((item) => item.id === post.id)).toBe(false);
+  });
+
+  it("reports live board pulse counts from visible confessions", async () => {
+    const author = await device();
+    await createConfession({
+      deviceId: author,
+      body: "A quiet note from one country.",
+      countryCode: "IN",
+    });
+    await createConfession({
+      deviceId: await device(),
+      body: "Another quiet note from a second country.",
+      countryCode: "US",
+    });
+    const pulse = await boardPulse(author);
+    expect(pulse.confessions).toBeGreaterThanOrEqual(2);
+    expect(pulse.countries).toBeGreaterThanOrEqual(2);
+    expect(pulse.spotlight.length).toBeGreaterThan(0);
+    expect(pulse.spotlight.length).toBeLessThanOrEqual(5);
   });
 
   it("lets the original poster comment with the same device", async () => {

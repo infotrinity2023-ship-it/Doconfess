@@ -8,20 +8,24 @@ export async function downloadShareCard(card: ConfessionCard) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const gradient = ctx.createLinearGradient(0, 0, 1080, 1920);
-  gradient.addColorStop(0, "#1a1030");
-  gradient.addColorStop(0.5, "#0b0914");
-  gradient.addColorStop(1, "#2a1030");
-  ctx.fillStyle = gradient;
+  ctx.fillStyle = "#07060f";
   ctx.fillRect(0, 0, 1080, 1920);
 
-  ctx.fillStyle = "rgba(192,132,252,0.18)";
+  ctx.fillStyle = "rgba(124,58,237,0.28)";
   ctx.beginPath();
-  ctx.arc(180, 220, 220, 0, Math.PI * 2);
+  ctx.arc(180, 220, 260, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "rgba(244,114,182,0.16)";
+  ctx.fillStyle = "rgba(219,39,119,0.22)";
   ctx.beginPath();
-  ctx.arc(920, 1600, 260, 0, Math.PI * 2);
+  ctx.arc(920, 420, 240, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(37,99,235,0.2)";
+  ctx.beginPath();
+  ctx.arc(240, 1600, 280, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(20,184,166,0.12)";
+  ctx.beginPath();
+  ctx.arc(900, 1500, 180, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#f6f1ff";

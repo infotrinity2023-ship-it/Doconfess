@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AliasAvatar } from "@/components/alias-avatar";
 import { ConfessionCardView } from "@/components/confession-card";
+import { EmptyState } from "@/components/empty-state";
 import { useApp } from "@/components/providers";
 import { REPORT_REASONS } from "@/lib/categories";
 import { api } from "@/lib/client";
@@ -50,9 +52,16 @@ export function ConfessionDetail({ id }: { id: string }) {
   }
 
   if (missing) {
-    return <p className="py-16 text-center text-[var(--muted)]">{t("notFound")}</p>;
+    return <EmptyState title={t("notFound")} body={t("empty")} />;
   }
-  if (!card) return <p className="py-16 text-center text-[var(--muted)]">…</p>;
+  if (!card) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <div className="skeleton min-h-72" />
+        <div className="skeleton" />
+      </div>
+    );
+  }
 
   const roots = comments.filter((c) => !c.parentId);
 
@@ -60,7 +69,7 @@ export function ConfessionDetail({ id }: { id: string }) {
     <div className="mx-auto max-w-2xl space-y-4">
       <ConfessionCardView card={card} detail onChange={setCard} />
       <div className="glass rounded-[28px] p-5">
-        <h2 className="font-medium">
+        <h2 className="font-serif text-2xl">
           {t("comments")} · {comments.length}
         </h2>
         {card.intent === "just_listen" && (
@@ -69,6 +78,7 @@ export function ConfessionDetail({ id }: { id: string }) {
           </p>
         )}
         <div className="mt-4 space-y-3">
+          {roots.length === 0 && <EmptyState title={t("emptyCommentsTitle")} body={t("emptyCommentsBody")} />}
           {roots.map((comment) => (
             <div key={comment.id}>
               <CommentBlock
@@ -106,7 +116,7 @@ export function ConfessionDetail({ id }: { id: string }) {
           className="mt-4 min-h-24 w-full rounded-2xl border border-white/10 bg-white/5 p-3 outline-none"
         />
         {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
-        <button className="gradient-btn mt-3 rounded-2xl px-4 py-2" onClick={send}>
+        <button className="gradient-btn tap mt-3 rounded-2xl px-4" onClick={send}>
           {t("send")}
         </button>
       </div>
@@ -133,22 +143,23 @@ function CommentBlock({
 }) {
   const { t } = useApp();
   return (
-    <div className="rounded-2xl bg-white/4 p-3">
+    <div className="comment-bubble">
       <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
+        <AliasAvatar alias={comment.alias} size={28} />
         <span>{comment.alias}</span>
-        {comment.isOp && <span className="chip-on rounded-full px-2 py-0.5">{t("op")}</span>}
+        {comment.isOp && <span className="chip-on op-badge rounded-full px-2 py-0.5">{t("op")}</span>}
         {comment.hidden && <span>{t("underReview")}</span>}
       </div>
-      <p className="mt-1 text-sm leading-6">{comment.body}</p>
-      <div className="mt-2 flex gap-2 text-xs">
-        <button className="chip rounded-full px-2 py-1" onClick={onReply}>
+      <p className="mt-2 text-sm leading-6">{comment.body}</p>
+      <div className="mt-2 flex flex-wrap gap-2 text-xs">
+        <button className="chip tap rounded-full px-3" onClick={onReply}>
           {t("reply")}
         </button>
-        <button className="chip rounded-full px-2 py-1" onClick={() => setReportId(comment.id)}>
+        <button className="chip tap rounded-full px-3" onClick={() => setReportId(comment.id)}>
           {t("report")}
         </button>
         {comment.isMine && (
-          <button className="chip rounded-full px-2 py-1" onClick={() => setConfirmId(comment.id)}>
+          <button className="chip tap rounded-full px-3" onClick={() => setConfirmId(comment.id)}>
             {t("delete")}
           </button>
         )}
@@ -158,7 +169,7 @@ function CommentBlock({
           {REPORT_REASONS.map((reason) => (
             <button
               key={reason}
-              className="chip rounded-full px-2 py-1 text-xs"
+              className="chip tap rounded-full px-3 text-xs"
               onClick={async () => {
                 await api("/api/reports", {
                   method: "POST",
@@ -178,7 +189,7 @@ function CommentBlock({
           <p>{t("confirmDelete")}</p>
           <div className="mt-2 flex gap-2">
             <button
-              className="gradient-btn rounded-full px-3 py-1"
+              className="gradient-btn tap rounded-full px-3"
               onClick={async () => {
                 await api(`/api/comments/${comment.id}`, { method: "DELETE" });
                 setConfirmId(null);
@@ -187,7 +198,7 @@ function CommentBlock({
             >
               {t("confirm")}
             </button>
-            <button className="chip rounded-full px-3 py-1" onClick={() => setConfirmId(null)}>
+            <button className="chip tap rounded-full px-3" onClick={() => setConfirmId(null)}>
               {t("cancel")}
             </button>
           </div>
