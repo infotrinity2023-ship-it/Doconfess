@@ -15,6 +15,7 @@ type Pulse = {
   spotlight: ConfessionCard[];
   teaOfDay: ConfessionCard | null;
   hotDrama: ConfessionCard[];
+  topPolls: ConfessionCard[];
 };
 
 export function FeedHero() {
@@ -25,7 +26,7 @@ export function FeedHero() {
   useEffect(() => {
     api<Pulse>("/api/pulse")
       .then(setPulse)
-      .catch(() => setPulse({ confessions: 0, countries: 0, spotlight: [], teaOfDay: null, hotDrama: [] }));
+      .catch(() => setPulse({ confessions: 0, countries: 0, spotlight: [], teaOfDay: null, hotDrama: [], topPolls: [] }));
   }, []);
 
   useEffect(() => {
@@ -65,6 +66,19 @@ export function FeedHero() {
               <Link key={item.id} href={`/c/${item.id}`} className="glass rounded-3xl p-3">
                 <p className="text-xs text-[var(--muted)]">{item.alias}</p>
                 <p className="mt-1 line-clamp-3 text-sm leading-6">{item.title || item.body}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      {(pulse?.topPolls.length ?? 0) > 0 && (
+        <div>
+          <p className="mb-2 text-sm text-cyan-100">📊 {t("topPolls")}</p>
+          <div className="drama-rail">
+            {pulse?.topPolls.map((item) => (
+              <Link key={item.id} href={`/c/${item.id}`} className="glass rounded-3xl p-3">
+                <p className="text-xs text-[var(--muted)]">{item.poll?.total ?? 0} {t("votes")}</p>
+                <p className="mt-1 line-clamp-3 text-sm leading-6">{item.poll?.question || item.title || item.body}</p>
               </Link>
             ))}
           </div>

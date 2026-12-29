@@ -12,7 +12,7 @@ import { INTENT_META, INTENTS } from "@/lib/intents";
 import { api } from "@/lib/client";
 import { COUNTRIES } from "@/lib/countries";
 import { categoryLook } from "@/lib/look";
-import { isGossipTopic, isPostType, type GossipTopic, type PostType } from "@/lib/post-types";
+import { isGossipTopic, isPostType, POST_TYPES, type GossipTopic, type PostType } from "@/lib/post-types";
 import type { ConfessionCard, FeedTab, TopRange } from "@/lib/types";
 
 const TABS: FeedTab[] = ["trending", "latest", "top"];
@@ -146,7 +146,7 @@ function FeedInner() {
         >
           {t("typeAll")}
         </button>
-        {(["confess", "gossip", "vent", "life", "midnight", "unsent"] as PostType[]).map((type) => (
+        {POST_TYPES.map((type) => (
           <button
             key={type}
             className={`tap whitespace-nowrap rounded-full px-3 text-xs ${postType === type ? "chip-on" : "chip"}`}
@@ -165,7 +165,9 @@ function FeedInner() {
                     ? t("chipLife")
                     : type === "midnight"
                       ? t("chipMidnight")
-                      : t("typeUnsent")}
+                      : type === "polls"
+                        ? t("typePolls")
+                        : t("typeUnsent")}
           </button>
         ))}
       </div>

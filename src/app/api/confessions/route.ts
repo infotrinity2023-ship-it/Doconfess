@@ -28,6 +28,8 @@ export async function POST(request: Request) {
       gossipTopic?: string | null;
       poll?: boolean;
       pollOptions?: unknown;
+      pollQuestion?: string | null;
+      pollDuration?: string | null;
     };
     const card = await createConfession({
       deviceId,
@@ -41,6 +43,8 @@ export async function POST(request: Request) {
       gossipTopic: body.gossipTopic,
       poll: body.poll,
       pollOptions: body.pollOptions,
+      pollQuestion: body.pollQuestion,
+      pollDuration: body.pollDuration,
     });
     await recordRateEvent("post", deviceId, ipHash);
     return json(card, 201);

@@ -208,6 +208,54 @@ describe("board rules", () => {
     expect(feed.items.some((item) => item.id === post.id)).toBe(true);
   });
 
+  it("validates poll option counts, filters options, and closes polls", async () => {
+    const author = await device();
+    await expect(
+      createConfession({
+        deviceId: author,
+        body: "A short confess with a poll.",
+        poll: true,
+        pollOptions: ["Only one"],
+      }),
+    ).rejects.toThrow(/2 and 6/i);
+    await expect(
+      createConfession({
+        deviceId: author,
+        body: "A short confess with too many options.",
+        poll: true,
+        pollOptions: ["1", "2", "3", "4", "5", "6", "7"],
+      }),
+    ).rejects.toThrow(/2 and 6/i);
+    await expect(
+      createConfession({
+        deviceId: author,
+        body: "A short confess with a phone option.",
+        poll: true,
+        pollQuestion: "Which one?",
+        pollOptions: ["Call 9876543210", "Skip"],
+      }),
+    ).rejects.toThrow(/personal info|asli naam/i);
+    const post = await createConfession({
+      deviceId: author,
+      body: "Chai ya coffee?",
+      postType: "polls",
+      pollQuestion: "Chai ya coffee?",
+      pollOptions: ["Chai ☕", "Coffee"],
+      pollDuration: "24h",
+    });
+    expect(post.postType).toBe("polls");
+    expect(post.poll?.options).toEqual(["Chai ☕", "Coffee"]);
+    expect(post.poll?.closed).toBe(false);
+    const fan = await device();
+    const voted = await votePoll(post.id, fan, 0);
+    expect(voted.poll?.myVote).toBe(0);
+    await expect(votePoll(post.id, fan, 1)).rejects.toThrow(/already voted/i);
+    await sql(`update confessions set poll_ends_at = now() - interval '1 minute' where id = $1`, [post.id]);
+    await expect(votePoll(post.id, await device(), 1)).rejects.toThrow(/poll closed/i);
+    const closed = await listFeed({ tab: "latest", type: "polls", deviceId: author });
+    expect(closed.items.find((item) => item.id === post.id)?.poll?.closed).toBe(true);
+  });
+
   it("rejects real names on gossip posts and allows role words", async () => {
     await expect(
       createConfession({

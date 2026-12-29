@@ -45,6 +45,13 @@ export function TypeIcon({ type }: { type: PostType }) {
       </svg>
     );
   }
+  if (type === "polls") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke={stroke} strokeWidth="1.7" aria-hidden>
+        <path d="M5 19V9M12 19V5M19 19v-7" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke={stroke} strokeWidth="1.7" aria-hidden>
       <path d="M4 8.5 12 13l8-4.5" />

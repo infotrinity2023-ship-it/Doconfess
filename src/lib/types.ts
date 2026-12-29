@@ -13,10 +13,13 @@ export type ConfessionCard = {
   postType: PostType;
   gossipTopic: GossipTopic | null;
   poll: {
+    question: string | null;
     options: string[];
     counts: number[];
     total: number;
     myVote: number | null;
+    endsAt: string | null;
+    closed: boolean;
   } | null;
   alias: string;
   createdAt: string;

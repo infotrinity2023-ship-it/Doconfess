@@ -20,11 +20,18 @@ import {
   DEFAULT_POLL_OPTIONS,
   DEFAULT_POST_TYPE,
   isGossipTopic,
+  isPollDuration,
   isPostType,
+  MAX_POLL_OPTION_CHARS,
+  MAX_POLL_OPTIONS,
+  MAX_POLL_QUESTION_CHARS,
+  MIN_POLL_OPTIONS,
   needsStrictIdentity,
   type GossipTopic,
+  type PollDuration,
   type PostType,
 } from "./post-types";
+import { graphemeLength, normalizeText } from "./unicode";
 import { isStickerId, parseStickerId } from "./stickers";
 import type { CommentItem, ConfessionCard, FeedTab, TopRange } from "./types";
 
@@ -40,6 +47,8 @@ type ConfessionRow = {
   post_type: string | null;
   gossip_topic: string | null;
   poll_options: string | null;
+  poll_question: string | null;
+  poll_ends_at: string | Date | null;
   created_at: string | Date;
   pinned: boolean;
   needs_support: boolean;
@@ -95,7 +104,7 @@ function parsePollOptions(raw: string | null): string[] | null {
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return null;
     const options = parsed.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item));
-    return options.length >= 2 ? options.slice(0, 4) : null;
+    return options.length >= 2 ? options.slice(0, MAX_POLL_OPTIONS) : null;
   } catch {
     return null;
   }
@@ -158,11 +167,15 @@ async function pollMap(rows: ConfessionRow[], deviceId: string | null): Promise<
       const found = counts.find((item) => item.confession_id === row.id && Number(item.option_index) === index);
       return Number(found?.n ?? 0);
     });
+    const endsAt = row.poll_ends_at ? iso(row.poll_ends_at) : null;
     map.set(row.id, {
+      question: row.poll_question,
       options,
       counts: tallies,
       total: tallies.reduce((sum, n) => sum + n, 0),
       myVote: mineMap.has(row.id) ? (mineMap.get(row.id) ?? null) : null,
+      endsAt,
+      closed: !!endsAt && new Date(endsAt).getTime() <= Date.now(),
     });
   }
   return map;
@@ -182,26 +195,42 @@ function assertGossipSafe(text: string | null | undefined) {
   if (issue) throw Object.assign(new Error(issue), { status: 400, code: "personal" });
 }
 
+function filterPollText(raw: string, max: number, strict: boolean): string {
+  const text = normalizeText(raw);
+  if (!text) throw Object.assign(new Error("Write the poll question and options."), { status: 400 });
+  if (graphemeLength(text) > max) {
+    throw Object.assign(new Error(`Keep poll text under ${max} characters.`), { status: 400 });
+  }
+  const filtered = filterContent(text, "comment");
+  if (!filtered.ok) {
+    const message =
+      strict && filtered.code === "personal"
+        ? "Gossip mein asli naam ya pehchaan mat daalo, jaise 'meri colleague' ya 'mera boss' likho."
+        : filtered.message;
+    throw Object.assign(new Error(message), { status: 400, code: filtered.code });
+  }
+  assertGossipSafe(filtered.text);
+  return filtered.text;
+}
+
+function pollEndsAt(duration: PollDuration): string | null {
+  if (duration === "none") return null;
+  const hours = duration === "24h" ? 24 : duration === "3d" ? 72 : 168;
+  return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+}
+
 function normalizePollOptions(raw: unknown, enabled: boolean, type: PostType): string[] | null {
   if (!enabled) return null;
   if (!allowsPoll(type)) {
-    throw Object.assign(new Error("Polls are only for gossip and vent posts."), { status: 400 });
+    throw Object.assign(new Error("Choose a post type."), { status: 400 });
   }
-  const source = Array.isArray(raw) && raw.length > 0 ? raw : [...DEFAULT_POLL_OPTIONS];
-  const options = source
-    .map((item) => (typeof item === "string" ? item.trim() : ""))
-    .filter(Boolean)
-    .slice(0, 4);
-  if (options.length < 2 || options.length > 4) {
-    throw Object.assign(new Error("Add between 2 and 4 short poll options."), { status: 400 });
+  const fallback = type === "gossip" || type === "vent" ? [...DEFAULT_POLL_OPTIONS] : [];
+  const source = Array.isArray(raw) && raw.some((item) => typeof item === "string" && item.trim()) ? raw : fallback;
+  const options = source.map((item) => (typeof item === "string" ? item.trim() : "")).filter(Boolean);
+  if (options.length < MIN_POLL_OPTIONS || options.length > MAX_POLL_OPTIONS) {
+    throw Object.assign(new Error("Add between 2 and 6 poll options."), { status: 400 });
   }
-  for (const option of options) {
-    if (option.length > 40) throw Object.assign(new Error("Keep each poll option short."), { status: 400 });
-    const filtered = filterContent(option, "comment");
-    if (!filtered.ok) throw Object.assign(new Error(filtered.message), { status: 400, code: filtered.code });
-    assertGossipSafe(option);
-  }
-  return options;
+  return options.map((option) => filterPollText(option, MAX_POLL_OPTION_CHARS, needsStrictIdentity(type)));
 }
 
 export async function createConfession(input: {
@@ -216,6 +245,8 @@ export async function createConfession(input: {
   gossipTopic?: string | null;
   poll?: boolean;
   pollOptions?: unknown;
+  pollQuestion?: string | null;
+  pollDuration?: string | null;
 }): Promise<ConfessionCard> {
   const postType: PostType = input.postType == null || input.postType === "" ? DEFAULT_POST_TYPE : (input.postType as PostType);
   if (!isPostType(postType)) {
@@ -226,7 +257,10 @@ export async function createConfession(input: {
   if (postType === "gossip" && input.gossipTopic && !isGossipTopic(input.gossipTopic)) {
     throw Object.assign(new Error("Choose a gossip topic."), { status: 400 });
   }
-  const filtered = filterContent(input.body, "confession");
+  const pollOn = postType === "polls" || !!input.poll;
+  const questionRaw = typeof input.pollQuestion === "string" ? input.pollQuestion : "";
+  const bodySource = postType === "polls" && !input.body.trim() && questionRaw.trim() ? questionRaw : input.body;
+  const filtered = filterContent(bodySource, "confession");
   if (!filtered.ok) {
     const message =
       needsStrictIdentity(postType) && filtered.code === "personal"
@@ -246,7 +280,20 @@ export async function createConfession(input: {
     assertGossipSafe(filtered.text);
     assertGossipSafe(titled.text);
   }
-  const pollOptions = normalizePollOptions(input.pollOptions, !!input.poll, postType);
+  const pollOptions = normalizePollOptions(input.pollOptions, pollOn, postType);
+  let pollQuestion: string | null = null;
+  if (pollOptions) {
+    const questionSource = questionRaw.trim() || (postType === "polls" ? filtered.text : "");
+    if (postType === "polls" && !questionSource) {
+      throw Object.assign(new Error("Add a poll question."), { status: 400 });
+    }
+    pollQuestion = questionSource ? filterPollText(questionSource, MAX_POLL_QUESTION_CHARS, needsStrictIdentity(postType)) : null;
+  }
+  const duration: PollDuration = input.pollDuration && isPollDuration(input.pollDuration) ? input.pollDuration : "none";
+  if (input.pollDuration && !isPollDuration(input.pollDuration)) {
+    throw Object.assign(new Error("Choose a poll duration."), { status: 400 });
+  }
+  const endsAt = pollOptions ? pollEndsAt(duration) : null;
   const intent: Intent = input.intent == null || input.intent === "" ? DEFAULT_INTENT : (input.intent as Intent);
   if (!isIntent(intent)) {
     throw Object.assign(new Error("Choose what you would like from others."), { status: 400 });
@@ -260,7 +307,7 @@ export async function createConfession(input: {
     country = input.countryCode;
   }
   const stickerId = parseStickerId(input.stickerId);
-  const verdict = await reviewText(`${titled.text ?? ""} ${filtered.text}`);
+  const verdict = await reviewText(`${titled.text ?? ""} ${filtered.text} ${pollQuestion ?? ""} ${(pollOptions ?? []).join(" ")}`);
   if (verdict.action === "block") {
     throw Object.assign(new Error(verdict.hit.message), { status: 400, code: verdict.hit.reason });
   }
@@ -268,8 +315,8 @@ export async function createConfession(input: {
   const device = await ensureDevice(input.deviceId);
   const id = randomUUID();
   await sql(
-    `insert into confessions (id, device_id, title, body, intent, category, country_code, needs_support, sticker_id, hidden, pending_review, post_type, gossip_topic, poll_options)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+    `insert into confessions (id, device_id, title, body, intent, category, country_code, needs_support, sticker_id, hidden, pending_review, post_type, gossip_topic, poll_options, poll_question, poll_ends_at)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
     [
       id,
       device.id,
@@ -278,13 +325,15 @@ export async function createConfession(input: {
       intent,
       category,
       country,
-      mentionsSelfHarm(`${titled.text ?? ""} ${filtered.text}`),
+      mentionsSelfHarm(`${titled.text ?? ""} ${filtered.text} ${pollQuestion ?? ""}`),
       stickerId,
       pending,
       pending,
       postType,
       gossipTopic,
       pollOptions ? JSON.stringify(pollOptions) : null,
+      pollQuestion,
+      endsAt,
     ],
   );
   if (pending) {
@@ -676,12 +725,15 @@ export async function listMine(deviceId: string): Promise<{
 export async function votePoll(confessionId: string, deviceId: string, optionIndex: number): Promise<ConfessionCard> {
   if (!isUuid(confessionId)) throw Object.assign(new Error("Not found"), { status: 404 });
   await ensureDevice(deviceId);
-  const row = await sqlOne<{ poll_options: string | null; hidden: boolean; deleted: boolean }>(
-    `select poll_options, hidden, deleted from confessions where id = $1`,
+  const row = await sqlOne<{ poll_options: string | null; poll_ends_at: string | Date | null; hidden: boolean; deleted: boolean }>(
+    `select poll_options, poll_ends_at, hidden, deleted from confessions where id = $1`,
     [confessionId],
   );
   const options = parsePollOptions(row?.poll_options ?? null);
   if (!row || row.deleted || row.hidden || !options) throw Object.assign(new Error("Not found"), { status: 404 });
+  if (row.poll_ends_at && new Date(row.poll_ends_at).getTime() <= Date.now()) {
+    throw Object.assign(new Error("Poll closed"), { status: 409 });
+  }
   if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= options.length) {
     throw Object.assign(new Error("Choose a poll option."), { status: 400 });
   }
@@ -710,6 +762,7 @@ export async function boardPulse(deviceId: string | null): Promise<{
   spotlight: ConfessionCard[];
   teaOfDay: ConfessionCard | null;
   hotDrama: ConfessionCard[];
+  topPolls: ConfessionCard[];
 }> {
   const stats = await sqlOne<{ confessions: number; countries: number }>(
     `select count(*)::int as confessions,
@@ -740,12 +793,20 @@ export async function boardPulse(deviceId: string | null): Promise<{
      limit 8`,
   );
   const tea = teaRows[0] ? (await hydrate(teaRows, deviceId))[0] ?? null : null;
+  const pollRows = await sql<ConfessionRow>(
+    `select c.*, d.alias
+     from confessions c join devices d on d.id = c.device_id
+     where c.deleted = false and c.hidden = false and c.poll_options is not null
+     order by (select count(*) from poll_votes v where v.confession_id = c.id) desc, c.created_at desc
+     limit 8`,
+  );
   return {
     confessions: Number(stats?.confessions ?? 0),
     countries: Number(stats?.countries ?? 0),
     spotlight: await hydrate(rows, deviceId),
     teaOfDay: tea,
     hotDrama: await hydrate(dramaRows, deviceId),
+    topPolls: await hydrate(pollRows, deviceId),
   };
 }
 
