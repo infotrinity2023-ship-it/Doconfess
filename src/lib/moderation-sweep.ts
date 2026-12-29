@@ -56,10 +56,24 @@ export async function sweepExistingContent(): Promise<void> {
   }
 }
 
+async function sweepRecentlyFinished(): Promise<boolean> {
+  const row = await sql<{ created_at: string | Date }>(
+    `select created_at from moderation_log
+     where action = 'sweep_done' and created_at > now() - interval '6 hours'
+     order by created_at desc
+     limit 1`,
+  );
+  return row.length > 0;
+}
+
 export function startModerationSweep() {
   if (started || process.env.CG_TEST === "1") return;
   started = true;
-  void sweepExistingContent().catch((error) => {
+  void (async () => {
+    if (await sweepRecentlyFinished()) return;
+    await sweepExistingContent();
+    await log("board", "sweep", "sweep_done", "sweep", "Background re-check finished");
+  })().catch((error) => {
     console.error("moderation sweep failed", error);
     started = false;
   });

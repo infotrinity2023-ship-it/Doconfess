@@ -4,7 +4,14 @@ import { resetTestDb, sql, sqlOne } from "../src/lib/db";
 import { boardPulse, createComment, createConfession, listFeed, reportTarget, setReaction, votePoll } from "../src/lib/queries";
 import { isStickerId, parseStickerId } from "../src/lib/stickers";
 import { isIntent } from "../src/lib/intents";
-import { assertRateLimit, RateLimitError, recordRateEvent } from "../src/lib/rate-limit";
+import {
+  assertAdminLoginAllowed,
+  assertRateLimit,
+  clearAdminLoginFailures,
+  RateLimitError,
+  recordAdminLoginFailure,
+  recordRateEvent,
+} from "../src/lib/rate-limit";
 
 process.env.CG_TEST = "1";
 
@@ -65,6 +72,17 @@ describe("board rules", () => {
       await recordRateEvent("post", id, ip);
     }
     await expect(assertRateLimit("post", id, ip)).rejects.toBeInstanceOf(RateLimitError);
+  });
+
+  it("locks admin sign-in after repeated failures", async () => {
+    const ip = "admin-lock-hash";
+    for (let i = 0; i < 5; i++) {
+      await assertAdminLoginAllowed(ip);
+      await recordAdminLoginFailure(ip);
+    }
+    await expect(assertAdminLoginAllowed(ip)).rejects.toBeInstanceOf(RateLimitError);
+    await clearAdminLoginFailures(ip);
+    await expect(assertAdminLoginAllowed(ip)).resolves.toBeUndefined();
   });
 
   it("validates intent and stores a filtered title", async () => {

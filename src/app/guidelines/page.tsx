@@ -18,6 +18,7 @@ export default function GuidelinesPage() {
           ritual, festival, or community, including memes, sarcasm, or “just kidding”.
         </p>
         <p>Confessions can be long stories, up to 10,000 words. Every confession and comment is checked before it is saved. Flagged posts are not published.</p>
+        <p>When an automated moderation service is configured, the text of a post or comment may be sent to that service for the safety check. Do not include private details you would not want reviewed.</p>
         <p>If a confession mentions self-harm, we show support resources. If you are in danger, contact local emergency services. International help: findahelpline.com. India: Tele-MANAS 14416.</p>
         <p>We auto-hide content after several reports, pending review. An automatic re-check can also hide older posts that break these rules. Repeated abuse can be rate-limited.</p>
         <p className="text-white">Yeh jagah anonymous hai. Kind raho, personal details mat daalo, aur zarurat ho to madad maango. Dhamki, sexual content, aur religion par nafrat, behas ya majak mana hai.</p>

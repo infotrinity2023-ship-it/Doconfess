@@ -2,6 +2,10 @@ import { sql, sqlOne } from "./db";
 
 export type RateKind = "post" | "comment" | "reaction" | "report" | "poll";
 
+const ADMIN_LOGIN_WINDOW_MINUTES = 15;
+const ADMIN_LOGIN_IP_FAILURES = 5;
+const ADMIN_LOGIN_GLOBAL_FAILURES = 25;
+
 const LIMITS: Record<RateKind, { device: number; ip: number; windowMinutes: number }> = {
   post: { device: 5, ip: 5, windowMinutes: 60 },
   comment: { device: 20, ip: 30, windowMinutes: 60 },
@@ -47,4 +51,33 @@ export async function recordRateEvent(kind: RateKind, deviceId: string, ipHash: 
 
 export function limitsFor(kind: RateKind) {
   return LIMITS[kind];
+}
+
+export async function assertAdminLoginAllowed(ipHash: string): Promise<void> {
+  const ipCount = await sqlOne<{ n: number }>(
+    `select count(*)::int as n from rate_events
+     where kind = 'admin_login' and ip_hash = $1
+       and created_at > now() - make_interval(mins => $2)`,
+    [ipHash, ADMIN_LOGIN_WINDOW_MINUTES],
+  );
+  if (Number(ipCount?.n ?? 0) >= ADMIN_LOGIN_IP_FAILURES) {
+    throw new RateLimitError("Too many sign-in attempts. Try again later.");
+  }
+  const globalCount = await sqlOne<{ n: number }>(
+    `select count(*)::int as n from rate_events
+     where kind = 'admin_login'
+       and created_at > now() - make_interval(mins => $1)`,
+    [ADMIN_LOGIN_WINDOW_MINUTES],
+  );
+  if (Number(globalCount?.n ?? 0) >= ADMIN_LOGIN_GLOBAL_FAILURES) {
+    throw new RateLimitError("Too many sign-in attempts. Try again later.");
+  }
+}
+
+export async function recordAdminLoginFailure(ipHash: string): Promise<void> {
+  await sql(`insert into rate_events (kind, device_id, ip_hash) values ('admin_login', null, $1)`, [ipHash]);
+}
+
+export async function clearAdminLoginFailures(ipHash: string): Promise<void> {
+  await sql(`delete from rate_events where kind = 'admin_login' and ip_hash = $1`, [ipHash]);
 }
