@@ -5,6 +5,7 @@ import { ConfessionCardView } from "@/components/confession-card";
 import { useApp } from "@/components/providers";
 import { REPORT_REASONS } from "@/lib/categories";
 import { api } from "@/lib/client";
+import { commentPlaceholderKey } from "@/lib/intents";
 import type { CommentItem, ConfessionCard } from "@/lib/types";
 
 export function ConfessionDetail({ id }: { id: string }) {
@@ -62,6 +63,11 @@ export function ConfessionDetail({ id }: { id: string }) {
         <h2 className="font-medium">
           {t("comments")} · {comments.length}
         </h2>
+        {card.intent === "just_listen" && (
+          <p className="mt-2 rounded-2xl border border-violet-300/20 bg-violet-400/10 px-3 py-2 text-sm text-violet-50">
+            {t("listenNote")}
+          </p>
+        )}
         <div className="mt-4 space-y-3">
           {roots.map((comment) => (
             <div key={comment.id}>
@@ -96,7 +102,7 @@ export function ConfessionDetail({ id }: { id: string }) {
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder={parentId ? t("reply") : t("commentPlaceholder")}
+          placeholder={parentId ? t("reply") : t(commentPlaceholderKey(card.intent))}
           className="mt-4 min-h-24 w-full rounded-2xl border border-white/10 bg-white/5 p-3 outline-none"
         />
         {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}

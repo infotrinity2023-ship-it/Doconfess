@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterContent } from "../src/lib/filter";
+import { filterContent, filterTitle } from "../src/lib/filter";
 
 describe("posting filter", () => {
   it("allows ordinary anonymous confessions in multiple languages", () => {
@@ -24,5 +24,14 @@ describe("posting filter", () => {
   it("rejects empty and oversized text", () => {
     expect(filterContent("   ", "confession").ok).toBe(false);
     expect(filterContent("a".repeat(1001), "confession").ok).toBe(false);
+  });
+
+  it("filters optional titles with the same personal-info and spam rules", () => {
+    expect(filterTitle("").ok).toBe(true);
+    expect(filterTitle("A quiet Tuesday").ok).toBe(true);
+    expect(filterTitle("Call me 9876543210").ok).toBe(false);
+    expect(filterTitle("mail hello@example.com").ok).toBe(false);
+    expect(filterTitle("see https://spam.example").ok).toBe(false);
+    expect(filterTitle("a".repeat(81)).ok).toBe(false);
   });
 });

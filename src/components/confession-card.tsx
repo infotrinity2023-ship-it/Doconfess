@@ -9,6 +9,7 @@ import type { ConfessionCard as Card } from "@/lib/types";
 import { downloadShareCard } from "@/lib/share-card";
 import { useApp } from "./providers";
 import { SupportBanner } from "./support-banner";
+import { IntentChip } from "./intent-chip";
 
 export function ConfessionCardView({
   card,
@@ -72,7 +73,7 @@ export function ConfessionCardView({
     const url = `${location.origin}/c/${local.id}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Confess Globe", text: local.body.slice(0, 80), url });
+        await navigator.share({ title: local.title || "Confess Globe", text: local.body.slice(0, 80), url });
         return;
       } catch {
         /* fall through */
@@ -104,6 +105,7 @@ export function ConfessionCardView({
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
           {local.pinned && <span className="chip-on rounded-full px-2 py-0.5">Pinned</span>}
+          <IntentChip intent={local.intent} />
           {local.category && <span className="chip rounded-full px-2 py-0.5">{local.category}</span>}
           {country && (
             <span className="chip rounded-full px-2 py-0.5">
@@ -115,7 +117,8 @@ export function ConfessionCardView({
         <span className="text-xs text-[var(--muted)]">{timeAgo(local.createdAt, lang)}</span>
       </div>
       <Link href={`/c/${local.id}`} className="mt-4 block">
-        <p className={`whitespace-pre-wrap leading-7 ${detail ? "text-xl" : "text-[17px]"}`}>{local.body}</p>
+        {local.title && <h2 className={`font-semibold leading-7 ${detail ? "text-2xl" : "text-lg"}`}>{local.title}</h2>}
+        <p className={`whitespace-pre-wrap leading-7 ${local.title ? "mt-2" : ""} ${detail ? "text-xl" : "text-[17px]"}`}>{local.body}</p>
       </Link>
       <p className="mt-3 text-xs text-fuchsia-200/80">{local.alias}</p>
       {local.needsSupport && <SupportBanner />}

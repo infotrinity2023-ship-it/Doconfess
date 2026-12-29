@@ -14,6 +14,7 @@ export async function GET(request: Request) {
       range: range === "today" || range === "week" ? range : "all",
       category: url.searchParams.get("category"),
       country: url.searchParams.get("country"),
+      intent: url.searchParams.get("intent"),
       cursor: url.searchParams.get("cursor"),
       deviceId: readDeviceId(request),
     });

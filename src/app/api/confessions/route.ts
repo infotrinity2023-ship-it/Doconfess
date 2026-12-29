@@ -19,12 +19,16 @@ export async function POST(request: Request) {
     await assertRateLimit("post", deviceId, ipHash);
     const body = (await request.json()) as {
       body?: string;
+      title?: string | null;
+      intent?: string | null;
       category?: string | null;
       countryCode?: string | null;
     };
     const card = await createConfession({
       deviceId,
       body: body.body ?? "",
+      title: body.title,
+      intent: body.intent,
       category: body.category,
       countryCode: body.countryCode,
     });

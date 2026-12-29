@@ -1,5 +1,5 @@
 import { foldDigits, graphemeLength, normalizeText } from "./unicode";
-import { MAX_COMMENT_CHARS, MAX_CONFESSION_CHARS } from "./categories";
+import { MAX_COMMENT_CHARS, MAX_CONFESSION_CHARS, MAX_TITLE_CHARS } from "./categories";
 
 export type FilterCode = "empty" | "too_long" | "personal" | "spam" | "hate" | "illegal";
 
@@ -68,9 +68,9 @@ function looksLikePhone(text: string): boolean {
   return false;
 }
 
-export function filterContent(raw: string, kind: "confession" | "comment"): FilterResult {
+export function filterContent(raw: string, kind: "confession" | "comment" | "title"): FilterResult {
   const text = normalizeText(raw);
-  const max = kind === "confession" ? MAX_CONFESSION_CHARS : MAX_COMMENT_CHARS;
+  const max = kind === "confession" ? MAX_CONFESSION_CHARS : kind === "title" ? MAX_TITLE_CHARS : MAX_COMMENT_CHARS;
   if (!text) {
     return { ok: false, code: "empty", message: "Write something before posting." };
   }
@@ -124,4 +124,10 @@ export function filterContent(raw: string, kind: "confession" | "comment"): Filt
   }
 
   return { ok: true, text };
+}
+
+export function filterTitle(raw: string | null | undefined): FilterResult | { ok: true; text: null } {
+  const text = normalizeText(raw ?? "");
+  if (!text) return { ok: true, text: null };
+  return filterContent(text, "title");
 }

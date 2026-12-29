@@ -10,14 +10,17 @@ import {
 import { isCountryCode } from "./countries";
 import { sql, sqlOne } from "./db";
 import { ensureDevice } from "./device";
-import { filterContent } from "./filter";
+import { filterContent, filterTitle } from "./filter";
+import { DEFAULT_INTENT, isIntent, type Intent } from "./intents";
 import { mentionsSelfHarm } from "./self-harm";
 import type { CommentItem, ConfessionCard, FeedTab, TopRange } from "./types";
 
 type ConfessionRow = {
   id: string;
   device_id: string;
+  title: string | null;
   body: string;
+  intent: string | null;
   category: string | null;
   country_code: string | null;
   created_at: string | Date;
@@ -76,7 +79,9 @@ function toCard(
 ): ConfessionCard {
   return {
     id: row.id,
+    title: row.title,
     body: row.body,
+    intent: isIntent(row.intent) ? row.intent : DEFAULT_INTENT,
     category: isCategory(row.category) ? row.category : null,
     countryCode: row.country_code,
     alias: row.alias,
@@ -101,12 +106,22 @@ async function hydrate(rows: ConfessionRow[], deviceId: string | null): Promise<
 export async function createConfession(input: {
   deviceId: string;
   body: string;
+  title?: string | null;
+  intent?: string | null;
   category?: string | null;
   countryCode?: string | null;
 }): Promise<ConfessionCard> {
   const filtered = filterContent(input.body, "confession");
   if (!filtered.ok) {
     throw Object.assign(new Error(filtered.message), { status: 400, code: filtered.code });
+  }
+  const titled = filterTitle(input.title);
+  if (!titled.ok) {
+    throw Object.assign(new Error(titled.message), { status: 400, code: titled.code });
+  }
+  const intent: Intent = input.intent == null || input.intent === "" ? DEFAULT_INTENT : (input.intent as Intent);
+  if (!isIntent(intent)) {
+    throw Object.assign(new Error("Choose what you would like from others."), { status: 400 });
   }
   const category = input.category && isCategory(input.category) ? input.category : null;
   let country: string | null = null;
@@ -119,9 +134,18 @@ export async function createConfession(input: {
   const device = await ensureDevice(input.deviceId);
   const id = randomUUID();
   await sql(
-    `insert into confessions (id, device_id, body, category, country_code, needs_support)
-     values ($1, $2, $3, $4, $5, $6)`,
-    [id, device.id, filtered.text, category, country, mentionsSelfHarm(filtered.text)],
+    `insert into confessions (id, device_id, title, body, intent, category, country_code, needs_support)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      id,
+      device.id,
+      titled.text,
+      filtered.text,
+      intent,
+      category,
+      country,
+      mentionsSelfHarm(`${titled.text ?? ""} ${filtered.text}`),
+    ],
   );
   const card = await getConfession(id, device.id);
   if (!card) throw new Error("Failed to create confession");
@@ -147,6 +171,7 @@ export async function listFeed(opts: {
   range?: TopRange;
   category?: string | null;
   country?: string | null;
+  intent?: string | null;
   cursor?: string | null;
   limit?: number;
   deviceId: string | null;
@@ -161,6 +186,10 @@ export async function listFeed(opts: {
   if (opts.country && isCountryCode(opts.country)) {
     params.push(opts.country);
     where.push(`c.country_code = $${params.length}`);
+  }
+  if (opts.intent && isIntent(opts.intent)) {
+    params.push(opts.intent);
+    where.push(`c.intent = $${params.length}`);
   }
 
   let order = "c.pinned desc, c.created_at desc, c.id desc";

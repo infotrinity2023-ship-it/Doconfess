@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { ConfessionCardView } from "@/components/confession-card";
 import { useApp } from "@/components/providers";
 import { CATEGORIES } from "@/lib/categories";
+import { INTENT_META, INTENTS } from "@/lib/intents";
 import { api } from "@/lib/client";
 import { COUNTRIES } from "@/lib/countries";
 import type { ConfessionCard, FeedTab, TopRange } from "@/lib/types";
@@ -24,6 +25,7 @@ function FeedInner() {
   const [range, setRange] = useState<TopRange>("week");
   const [category, setCategory] = useState(search.get("category") ?? "");
   const [country, setCountry] = useState(search.get("country") ?? "");
+  const [intent, setIntent] = useState(search.get("intent") ?? "");
   const [items, setItems] = useState<ConfessionCard[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,6 +38,7 @@ function FeedInner() {
       const params = new URLSearchParams({ tab, range });
       if (category) params.set("category", category);
       if (country) params.set("country", country);
+      if (intent) params.set("intent", intent);
       if (next) params.set("cursor", next);
       try {
         const data = await api<{ items: ConfessionCard[]; nextCursor: string | null }>(`/api/feed?${params}`);
@@ -47,7 +50,7 @@ function FeedInner() {
         setLoading(false);
       }
     },
-    [tab, range, category, country],
+    [tab, range, category, country, intent],
   );
 
   useEffect(() => {
@@ -89,6 +92,20 @@ function FeedInner() {
           ))}
         </div>
       )}
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+        <button className={`rounded-full px-3 py-1 text-xs ${!intent ? "chip-on" : "chip"}`} onClick={() => setIntent("")}>
+          {t("allIntents")}
+        </button>
+        {INTENTS.map((item) => (
+          <button
+            key={item}
+            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs ${intent === item ? "chip-on" : "chip"}`}
+            onClick={() => setIntent(item)}
+          >
+            {INTENT_META[item].icon} {t(INTENT_META[item].labelKey)}
+          </button>
+        ))}
+      </div>
       <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
         <button className={`rounded-full px-3 py-1 text-xs ${!category ? "chip-on" : "chip"}`} onClick={() => setCategory("")}>
           {t("allCategories")}

@@ -1,8 +1,11 @@
 import type { Category, Reaction } from "./categories";
+import type { Intent } from "./intents";
 
 export type ConfessionCard = {
   id: string;
+  title: string | null;
   body: string;
+  intent: Intent;
   category: Category | null;
   countryCode: string | null;
   alias: string;

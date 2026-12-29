@@ -32,9 +32,16 @@ export async function downloadShareCard(card: ConfessionCard) {
   const country = countryOf(card.countryCode);
   ctx.fillText(`${card.category ?? "Confession"}  ${country ? country.flag + " " + country.name : ""}`, 90, 220);
 
+  let bodyTop = 420;
+  if (card.title) {
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 48px sans-serif";
+    wrapText(ctx, card.title, 90, 340, 900, 58);
+    bodyTop = 460;
+  }
   ctx.fillStyle = "#ffffff";
   ctx.font = "500 54px sans-serif";
-  wrapText(ctx, `“${card.body}”`, 90, 420, 900, 74);
+  wrapText(ctx, `“${card.body}”`, 90, bodyTop, 900, 74);
 
   ctx.fillStyle = "#b7aecb";
   ctx.font = "30px sans-serif";

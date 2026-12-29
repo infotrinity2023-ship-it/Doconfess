@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetTestDb, sql, sqlOne } from "../src/lib/db";
-import { createComment, createConfession, reportTarget, setReaction } from "../src/lib/queries";
+import { createComment, createConfession, listFeed, reportTarget, setReaction } from "../src/lib/queries";
+import { isIntent } from "../src/lib/intents";
 import { assertRateLimit, RateLimitError, recordRateEvent } from "../src/lib/rate-limit";
 
 process.env.CG_TEST = "1";
@@ -63,6 +64,34 @@ describe("board rules", () => {
       await recordRateEvent("post", id, ip);
     }
     await expect(assertRateLimit("post", id, ip)).rejects.toBeInstanceOf(RateLimitError);
+  });
+
+  it("validates intent and stores a filtered title", async () => {
+    const author = await device();
+    await expect(
+      createConfession({ deviceId: author, body: "A valid confession body.", intent: "shout" }),
+    ).rejects.toThrow(/what you would like/i);
+    const post = await createConfession({
+      deviceId: author,
+      body: "I needed someone to hear this without fixing it.",
+      title: "Just sit with me",
+      intent: "just_listen",
+    });
+    expect(post.intent).toBe("just_listen");
+    expect(post.title).toBe("Just sit with me");
+    expect(isIntent(post.intent)).toBe(true);
+    await expect(
+      createConfession({
+        deviceId: await device(),
+        body: "Another valid confession body.",
+        title: "Reach me at 9876543210",
+        intent: "need_advice",
+      }),
+    ).rejects.toThrow(/personal info/i);
+    const feed = await listFeed({ tab: "latest", intent: "just_listen", deviceId: author });
+    expect(feed.items.some((item) => item.id === post.id)).toBe(true);
+    const other = await listFeed({ tab: "latest", intent: "need_advice", deviceId: author });
+    expect(other.items.some((item) => item.id === post.id)).toBe(false);
   });
 
   it("lets the original poster comment with the same device", async () => {

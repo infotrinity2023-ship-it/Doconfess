@@ -41,3 +41,4 @@ export function isReportReason(value: string | null | undefined): value is Repor
 export const REPORT_HIDE_THRESHOLD = 3;
 export const MAX_CONFESSION_CHARS = 1000;
 export const MAX_COMMENT_CHARS = 500;
+export const MAX_TITLE_CHARS = 80;
