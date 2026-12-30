@@ -2,47 +2,70 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { GameResult } from "@/components/game-result";
+import { RoomScene } from "@/components/room-scene";
 import {
+  ITEM_DETAIL,
+  ITEM_LABEL,
+  WALLS,
+  applyHint,
+  combineItems,
+  enterLatchCode,
   enterSafeCode,
   freshRoom,
+  isRoomState,
+  managerNote,
+  placeLetter,
+  resultGrid,
+  rotateLetter,
+  setSwitch,
   tapRoom,
-  applyHint,
+  tuneRadio,
   type RoomItem,
   type RoomState,
+  type WallId,
 } from "@/lib/room-404";
 
-const SAVE_KEY = "cg_room404";
+const SAVE_KEY = "cg_room404_v2";
+const LETTERS: RoomItem[] = ["letter-a", "letter-b", "letter-c", "letter-d"];
 
-const SPOTS: Array<{ id: string; label: string; style: React.CSSProperties }> = [
-  { id: "clock", label: "Clock", style: { left: "6%", top: "22%" } },
-  { id: "photo", label: "Photo", style: { left: "36%", top: "24%" } },
-  { id: "wardrobe", label: "Almari", style: { left: "68%", top: "34%" } },
-  { id: "lamp", label: "Lamp", style: { left: "8%", top: "48%" } },
-  { id: "book", label: "Book", style: { left: "40%", top: "50%" } },
-  { id: "drawer", label: "Drawer", style: { left: "66%", top: "54%" } },
-  { id: "safe", label: "Safe", style: { left: "12%", top: "82%" } },
-  { id: "rug", label: "Rug", style: { left: "44%", top: "84%" } },
-  { id: "door", label: "Door", style: { left: "72%", top: "86%" } },
-];
-
-const ITEM_LABEL: Record<RoomItem, string> = {
-  "small-key": "Chhoti key",
-  battery: "Battery",
-  "drawer-note": "Drawer note",
-  "brass-key": "Brass key",
-};
+function beep(kind: "click" | "ok" | "paper", muted: boolean) {
+  if (muted || typeof window === "undefined") return;
+  const AudioCtx = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return;
+  const ctx = new AudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = kind === "paper" ? "triangle" : "square";
+  osc.frequency.value = kind === "ok" ? 520 : kind === "paper" ? 180 : 240;
+  gain.gain.value = 0.03;
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.12);
+  osc.stop(ctx.currentTime + 0.13);
+  window.setTimeout(() => ctx.close().catch(() => undefined), 200);
+}
 
 export function Room404() {
   const [state, setState] = useState<RoomState>(() => freshRoom());
   const [held, setHeld] = useState<RoomItem | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [latch, setLatch] = useState("");
   const [now, setNow] = useState(Date.now());
   const [ready, setReady] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [journalOpen, setJournalOpen] = useState(false);
+  const [letterOpen, setLetterOpen] = useState(false);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) setState(JSON.parse(raw) as RoomState);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (isRoomState(parsed)) setState(parsed);
+      }
+      setMuted(localStorage.getItem("cg_room404_mute") === "1");
     } catch {
       /* ignore */
     }
@@ -60,25 +83,41 @@ export function Room404() {
     return () => window.clearInterval(id);
   }, [state.done]);
 
-  const seconds = Math.max(0, Math.floor((now - state.startedAt) / 1000));
-  const grid = useMemo(() => {
-    const marks = ["clock", "photo", "drawerSeen", "book", "safeOpen", "doorOpen"].map((flag) =>
-      state.flags[flag] ? "🟩" : state.mistakes > 0 ? "🟨" : "⬛",
-    );
-    return marks.join("");
-  }, [state]);
+  useEffect(() => {
+    if (!state.done) return;
+    setFocus(null);
+    window.setTimeout(() => document.getElementById("room-result")?.scrollIntoView({ block: "center" }), 50);
+  }, [state.done]);
 
-  function tap(id: string) {
-    if (id === "rug" && state.flags.rugLifted) {
-      setState((current) => tapRoom(current, "key"));
+  const seconds = Math.max(0, Math.floor((now - state.startedAt) / 1000));
+  const warning = managerNote(seconds);
+  const grid = useMemo(() => resultGrid(state), [state]);
+  const lettersFound = LETTERS.every((item) => state.inventory.includes(item) || state.letterSlots.includes(item) || state.flags.letterDone);
+
+  function commit(next: RoomState, sound: "click" | "ok" | "paper" = "click") {
+    setState(next);
+    if (next.message !== state.message) beep(next.mistakes > state.mistakes ? "click" : sound, muted);
+  }
+
+  function inspect(id: string) {
+    setFocus(id);
+    if (held) {
+      commit(tapRoom(state, id, held), "ok");
+      setHeld(null);
       return;
     }
-    if (id === "safe") {
-      setState((current) => tapRoom(current, "safe"));
-      return;
-    }
-    setState((current) => tapRoom(current, id, held));
-    setHeld(null);
+    commit(tapRoom(state, id), id.startsWith("letter") || id === "pillow" ? "paper" : "click");
+  }
+
+  function go(wall: WallId) {
+    setState((current) => ({ ...current, wall }));
+    setFocus(null);
+  }
+
+  function shift(step: number) {
+    const index = WALLS.findIndex((wall) => wall.id === state.wall);
+    const next = WALLS[(index + step + WALLS.length) % WALLS.length];
+    if (next) go(next.id);
   }
 
   if (!ready) return <div className="skeleton" />;
@@ -87,94 +126,297 @@ export function Room404() {
     <div>
       <p className="stamp">Escape Room</p>
       <h1 className="font-serif mt-3 text-4xl">Room 404</h1>
-      <p className="mt-2 text-sm">
-        Timer {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} · Hints {state.hints} · Galtiyan {state.mistakes}
+      <p className="mt-2 text-[17px] leading-7">
+        Darwaza lock. Pillow pe unsent confession. Night manager ke lautne se pehle nikalna hai.
       </p>
-      <div className="relative mt-4 h-[420px] overflow-hidden border-2 border-black/40 bg-[#d9c08a]">
-        <svg viewBox="0 0 360 420" className="absolute inset-0 h-full w-full" aria-hidden>
-          <rect x="0" y="0" width="360" height="250" fill="#cbb07a" />
-          <rect x="0" y="250" width="360" height="170" fill="#b08958" />
-          <rect x="24" y="28" width="54" height="54" rx="27" fill="#f4e6c4" stroke="#1c140c" />
-          <line x1="51" y1="55" x2="51" y2="38" stroke="#1c140c" strokeWidth="2" />
-          <line x1="51" y1="55" x2="64" y2="55" stroke="#1c140c" strokeWidth="2" />
-          <rect x="140" y="36" width="70" height="54" fill="#efe0b8" stroke="#1c140c" />
-          <rect x="268" y="40" width="64" height="120" fill="#8d6238" stroke="#1c140c" />
-          <rect x="36" y="150" width="28" height="46" fill="#f6e7b8" stroke="#1c140c" />
-          <rect x="150" y="168" width="58" height="18" fill="#7a2e1f" />
-          <rect x="250" y="190" width="78" height="36" fill="#6d4a2c" stroke="#1c140c" />
-          <rect x="48" y="286" width="70" height="54" fill="#4d4a45" stroke="#1c140c" />
-          <ellipse cx="180" cy="330" rx="54" ry="22" fill="#8f1d1d" opacity="0.75" />
-          <rect x="286" y="270" width="48" height="110" fill="#5c3b24" stroke="#1c140c" />
-        </svg>
-        {SPOTS.map((spot) => (
-          <button
-            key={spot.id}
-            className="tap absolute rounded-sm border border-black/30 bg-[#f8efd6]/90 px-2 text-xs"
-            style={spot.style}
-            onClick={() => tap(spot.id)}
-          >
-            {spot.label}
-          </button>
-        ))}
-      </div>
-      {state.flags.rugLifted && !state.flags.drawerOpen && !state.inventory.includes("small-key") && (
-        <button className="chip tap mt-2 px-3 text-sm" onClick={() => setState((current) => tapRoom(current, "key"))}>
-          Chhoti key uthao
+      <p className="font-type mt-2 text-sm">
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} · Hints {state.hints} · Galtiyan {state.mistakes}
+      </p>
+      {warning && <p className="case-slip mt-2 px-3 py-2 text-sm">{warning}</p>}
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <button className="chip tap px-3 text-sm" data-room="prev" onClick={() => shift(-1)} aria-label="Pichhli deewar">
+          ←
         </button>
-      )}
-      <p className="mt-3 text-sm leading-6" aria-live="polite">
+        <p className="font-type text-center text-sm">{WALLS.find((wall) => wall.id === state.wall)?.label}</p>
+        <button className="chip tap px-3 text-sm" data-room="next" onClick={() => shift(1)} aria-label="Agli deewar">
+          →
+        </button>
+      </div>
+
+      <div
+        className="mt-2"
+        onTouchStart={(event) => {
+          const x = event.changedTouches[0]?.clientX ?? 0;
+          event.currentTarget.dataset.x = String(x);
+        }}
+        onTouchEnd={(event) => {
+          const start = Number(event.currentTarget.dataset.x ?? 0);
+          const end = event.changedTouches[0]?.clientX ?? start;
+          if (end - start > 50) shift(-1);
+          if (start - end > 50) shift(1);
+        }}
+      >
+        <RoomScene state={state} onInspect={inspect} />
+      </div>
+
+      <p className="case-slip mt-3 px-3 py-2 text-base leading-6" aria-live="polite">
         {state.message}
       </p>
-      <p className="mt-3 text-sm font-semibold">Inventory</p>
+
+      {focus && (
+        <section className="case-file room-closeup" data-room-focus={focus}>
+          <p className="font-type text-xs uppercase tracking-wide">Close-up</p>
+          <h2 className="font-serif mt-1 text-2xl">{focusLabel(focus)}</h2>
+          <p className="mt-2 text-[17px] leading-7">{state.message}</p>
+          {focus === "safe" && !state.flags.safeOpen && (
+            <CodeRow value={code} onChange={setCode} label="Safe code" action="Safe kholo" onSubmit={() => commit(enterSafeCode(state, code), "ok")} />
+          )}
+          {focus === "door" && state.flags.pinIn && !state.flags.latchOpen && (
+            <CodeRow value={latch} onChange={setLatch} label="Latch code" action="Latch" onSubmit={() => commit(enterLatchCode(state, latch), "ok")} />
+          )}
+          {focus === "radio" && (
+            <div className="mt-3 flex items-center gap-2">
+              <button className="chip tap px-3" data-room="radio-down" onClick={() => commit(tuneRadio(state, state.radio - 1))}>
+                −
+              </button>
+              <p className="font-type flex-1 text-center text-xl">{state.radio}</p>
+              <button className="chip tap px-3" data-room="radio-up" onClick={() => commit(tuneRadio(state, state.radio + 1))}>
+                +
+              </button>
+            </div>
+          )}
+          {focus === "switches" && (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {state.switches.map((on, index) => (
+                <button key={index} className={`case-note tap ${on ? "case-note-on" : ""}`} data-room={`switch-${index}`} onClick={() => commit(setSwitch(state, index), "ok")}>
+                  {on ? "Up" : "Down"}
+                </button>
+              ))}
+            </div>
+          )}
+          {focus === "mirror" && state.flags.uvSeen && (
+            <button className="chip tap mt-3 px-3 text-sm" data-room="mirror-read" onClick={() => commit(tapRoom(state, "mirror"), "paper")}>
+              Mirror view palto
+            </button>
+          )}
+          <button className="chip tap mt-3 px-3 text-sm" onClick={() => setFocus(null)}>
+            Wapas
+          </button>
+        </section>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="chip tap px-3 text-sm" data-room="letter" onClick={() => setLetterOpen((open) => !open)}>
+          Khat {lettersFound ? "jodo" : "ke tukde"}
+        </button>
+        <button className="chip tap px-3 text-sm" onClick={() => setJournalOpen((open) => !open)}>
+          Journal
+        </button>
+        <button
+          className="chip tap px-3 text-sm"
+          onClick={() => {
+            const next = !muted;
+            setMuted(next);
+            localStorage.setItem("cg_room404_mute", next ? "1" : "0");
+          }}
+        >
+          {muted ? "Sound off" : "Sound on"}
+        </button>
+      </div>
+
+      {letterOpen && (
+        <section className="case-file mt-3">
+          <h2 className="font-serif text-2xl">Phata hua khat</h2>
+          <p className="mt-1 text-sm">Tukda chuno, ghumao, phir khaali jagah pe rakho.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {state.letterSlots.map((slot, index) => (
+              <button
+                key={index}
+                className="case-note tap min-h-20 text-left"
+                data-room={`slot-${index}`}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const piece = (held ?? event.dataTransfer.getData("text/plain")) as RoomItem;
+                  if (piece?.startsWith("letter-")) {
+                    commit(placeLetter(state, piece, index), "paper");
+                    setHeld(null);
+                  }
+                }}
+                onClick={() => {
+                  if (held && held.startsWith("letter-")) {
+                    commit(placeLetter(state, held, index), "paper");
+                    setHeld(null);
+                    return;
+                  }
+                  if (slot) {
+                    setState((current) => ({
+                      ...current,
+                      letterSlots: current.letterSlots.map((entry, slotIndex) => (slotIndex === index ? null : entry)),
+                      inventory: current.inventory.includes(slot) ? current.inventory : [...current.inventory, slot],
+                      message: `${ITEM_LABEL[slot]} wapas haath mein.`,
+                    }));
+                    setHeld(slot);
+                  }
+                }}
+              >
+                {slot ? (
+                  <span style={{ display: "inline-block", transform: `rotate(${state.letterRot[slot] ?? 0}deg)` }}>{ITEM_LABEL[slot]}</span>
+                ) : (
+                  `Jagah ${index + 1}`
+                )}
+              </button>
+            ))}
+          </div>
+          {held?.startsWith("letter-") && (
+            <button className="chip tap mt-2 px-3 text-sm" data-room="rotate" onClick={() => commit(rotateLetter(state, held), "paper")}>
+              Tukda ghumao
+            </button>
+          )}
+          {state.flags.letterDone && <p className="mt-3 text-[17px] leading-7">{state.journal.find((line) => line.startsWith("Khat jud"))}</p>}
+        </section>
+      )}
+
+      {journalOpen && (
+        <section className="case-file mt-3">
+          <h2 className="font-serif text-2xl">Journal</h2>
+          <ul className="mt-2 space-y-2">
+            {state.journal.map((line) => (
+              <li key={line} className="case-slip px-3 py-2 text-sm leading-6">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <p className="mt-4 text-sm font-semibold">Inventory</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        {state.inventory.length === 0 && <p className="text-sm text-[var(--muted)]">Abhi khaali hai. Cheez tap karke uthao, phir doosri cheez pe use karo.</p>}
+        {state.inventory.length === 0 && <p className="text-sm text-[var(--muted)]">Khaali. Cheez uthao, examine karo, zarurat ho to jodo.</p>}
         {state.inventory.map((item) => (
-          <button key={item} className={`chip tap px-3 text-xs ${held === item ? "chip-on" : ""}`} onClick={() => setHeld(held === item ? null : item)}>
+          <button
+            key={item}
+            data-item={item}
+            className={`case-note tap px-3 text-sm ${held === item ? "case-note-on" : ""}`}
+            draggable={item.startsWith("letter-")}
+            onDragStart={(event) => {
+              setHeld(item);
+              event.dataTransfer.setData("text/plain", item);
+            }}
+            onClick={() => {
+              setHeld(held === item ? null : item);
+              setState((current) => ({ ...current, message: ITEM_DETAIL[item] }));
+            }}
+          >
             {ITEM_LABEL[item]}
           </button>
         ))}
       </div>
-      <div className="mt-3 flex gap-2">
-        <input
-          className="min-h-11 flex-1 border px-3"
-          inputMode="numeric"
-          value={code}
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))}
-          placeholder="Safe code"
-          aria-label="Safe code"
-        />
-        <button className="gradient-btn tap px-4" onClick={() => setState((current) => enterSafeCode(current, code))}>
-          Lock
-        </button>
-      </div>
+      {held && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            className="chip tap px-3 text-sm"
+            data-room="combine"
+            onClick={() => {
+              const other = state.inventory.find((item) => item !== held && (item === "string" || item === "paperclip"));
+              if (!other) {
+                setState((current) => ({ ...current, message: "Jodne ke liye doosri cheez inventory mein chahiye." }));
+                return;
+              }
+              if (held !== "string" && held !== "paperclip") {
+                setState((current) => ({ ...current, message: "Hook ke liye dhaaga aur paperclip chahiye." }));
+                return;
+              }
+              commit(combineItems(state, held, other), "ok");
+              setHeld(null);
+            }}
+          >
+            Jodo
+          </button>
+          <p className="text-sm leading-6">{ITEM_DETAIL[held]}</p>
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap gap-2">
-        <button className="chip tap px-3 text-sm" onClick={() => setState((current) => applyHint(current))}>
+        <button className="chip tap px-3 text-sm" data-room="hint" onClick={() => commit(applyHint(state))}>
           Hint, 5 XP
         </button>
         <button
           className="chip tap px-3 text-sm"
           onClick={() => {
-            const next = freshRoom();
-            setState(next);
+            setState(freshRoom());
             setHeld(null);
+            setFocus(null);
             setCode("");
+            setLatch("");
             setNow(Date.now());
           }}
         >
           Naya khel
         </button>
       </div>
+
       {state.done && (
-        <GameResult
-          title="Room 404"
-          gameId="room-404"
-          seconds={seconds}
-          mistakes={state.mistakes}
-          hints={state.hints}
-          grid={grid}
-          won
-        />
+        <div id="room-result" className="room-door-open mt-4">
+          <p className="stamp">Darwaza khul gaya</p>
+          <GameResult title="Room 404" gameId="room-404" seconds={seconds} mistakes={state.mistakes} hints={state.hints} grid={grid} won />
+        </div>
       )}
+    </div>
+  );
+}
+
+function focusLabel(id: string) {
+  const labels: Record<string, string> = {
+    pillow: "Pillow",
+    clock: "Clock",
+    photo: "Photo",
+    lamp: "Lamp",
+    rug: "Rug",
+    brochure: "Brochure",
+    book: "Book",
+    radio: "Radio",
+    paperclip: "Paperclip",
+    drawer: "Drawer",
+    safe: "Safe",
+    "frame-left": "Tedha frame",
+    "frame-mid": "Beech wala portrait",
+    switches: "Switches",
+    wardrobe: "Almari",
+    mirror: "Mirror",
+    vent: "Vent",
+    door: "Darwaza",
+  };
+  return labels[id] ?? id;
+}
+
+function CodeRow({
+  value,
+  onChange,
+  label,
+  action,
+  onSubmit,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  action: string;
+  onSubmit: () => void;
+}) {
+  return (
+    <div className="mt-3 grid gap-2">
+      <input
+        className="min-h-11 w-full border px-3"
+        inputMode="numeric"
+        value={value}
+        onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 4))}
+        placeholder={label}
+        aria-label={label}
+      />
+      <button className="gradient-btn tap px-4" onClick={onSubmit}>
+        {action}
+      </button>
     </div>
   );
 }

@@ -99,11 +99,11 @@ export function CaseView({ id }: { id: string }) {
       <p className="mt-2 text-sm">Entertainment only, not a legal judgment.</p>
       <section className="clipping mt-4">
         <h2 className="font-serif text-2xl">Party A</h2>
-        <p className="mt-2 text-sm leading-6">{card.partyA}</p>
+        <p className="mt-2 text-[17px] leading-7">{card.partyA}</p>
       </section>
       <section className="clipping mt-3">
         <h2 className="font-serif text-2xl">Party B</h2>
-        <p className="mt-2 text-sm leading-6">{card.partyB || "Party B side abhi nahi aaya."}</p>
+        <p className="mt-2 text-[17px] leading-7">{card.partyB || "Party B side abhi nahi aaya."}</p>
       </section>
       <section className="mt-4">
         <h2 className="font-serif text-2xl">Saboot</h2>
@@ -133,7 +133,7 @@ export function CaseView({ id }: { id: string }) {
           {KALESH_CHOICES.map((choice) => (
             <button
               key={choice}
-              className={`tap border border-black/40 px-3 py-3 text-left ${card.myVote === choice ? "bg-[#8f1d1d] text-[#f8f1de]" : ""}`}
+              className={`case-note tap px-3 py-3 text-left ${card.myVote === choice ? "case-note-on" : ""}`}
               disabled={!!card.myVote || card.closed}
               onClick={() => vote(choice)}
             >

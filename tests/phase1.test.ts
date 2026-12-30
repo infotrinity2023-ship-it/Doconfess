@@ -5,7 +5,19 @@ import { resetTestDb, sql, sqlOne } from "../src/lib/db";
 import { castPrediction, castVote, courtHome, getCase, listCases, submitCase } from "../src/lib/kalesh";
 import { dailyIndex, rankForXp, verdictClosed } from "../src/lib/kalesh-time";
 import { createConfession, listFeed } from "../src/lib/queries";
-import { enterSafeCode, freshRoom, ROOM_CODE, tapRoom } from "../src/lib/room-404";
+import {
+  combineItems,
+  enterLatchCode,
+  enterSafeCode,
+  freshRoom,
+  LATCH_CODE,
+  placeLetter,
+  ROOM_CODE,
+  rotateLetter,
+  setSwitch,
+  tapRoom,
+  tuneRadio,
+} from "../src/lib/room-404";
 import { objectionWorks } from "../src/lib/games";
 
 process.env.CG_TEST = "1";
@@ -107,25 +119,48 @@ describe("kalesh court", () => {
 });
 
 describe("room 404", () => {
-  it("opens the door only after the 7392 chain", () => {
+  it("opens the door only after the linked Room 404 chain", () => {
     let state = freshRoom(1);
-    state = tapRoom(state, "clock");
+    state = tapRoom(state, "pillow");
     state = tapRoom(state, "rug");
-    state = tapRoom(state, "key");
+    state = tapRoom(state, "wardrobe");
+    state = tapRoom(state, "frame-left");
+    for (const piece of ["letter-a", "letter-b", "letter-c", "letter-d"] as const) {
+      while ((state.letterRot[piece] ?? 0) !== 0) state = rotateLetter(state, piece);
+    }
+    state = placeLetter(state, "letter-a", 0);
+    state = placeLetter(state, "letter-b", 1);
+    state = placeLetter(state, "letter-c", 2);
+    state = placeLetter(state, "letter-d", 3);
+    expect(state.flags.letterDone).toBe(true);
+    state = tapRoom(state, "clock");
     state = tapRoom(state, "drawer", "small-key");
-    state = tapRoom(state, "drawer");
     state = tapRoom(state, "lamp", "battery");
     state = tapRoom(state, "photo");
     state = tapRoom(state, "book");
-    expect(state.flags.clock).toBe(true);
-    expect(state.flags.photo).toBe(true);
     expect(state.message).toContain("FOURTH = 2");
     state = enterSafeCode(state, "0000");
     expect(state.flags.safeOpen).toBeFalsy();
     state = enterSafeCode(state, ROOM_CODE);
     expect(state.inventory).toContain("brass-key");
+    state = tapRoom(state, "brochure");
+    state = tuneRadio(state, 88);
+    state = setSwitch(state, 0);
+    state = setSwitch(state, 2);
+    expect(state.flags.framesOpen).toBe(true);
+    state = tapRoom(state, "door", "coin");
+    state = tapRoom(state, "mirror", "uv-torch");
+    state = tapRoom(state, "mirror");
+    expect(state.message).toContain(LATCH_CODE);
+    state = tapRoom(state, "paperclip");
+    state = combineItems(state, "paperclip", "string");
+    state = tapRoom(state, "vent", "hook");
+    state = tapRoom(state, "door", "latch-pin");
+    state = enterLatchCode(state, LATCH_CODE);
     state = tapRoom(state, "door", "brass-key");
     expect(state.done).toBe(true);
+    expect(state.flags.clock).toBe(true);
+    expect(state.flags.photo).toBe(true);
   });
 
   it("accepts a matching detective objection", () => {

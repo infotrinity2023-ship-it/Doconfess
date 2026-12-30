@@ -128,7 +128,7 @@ export function DoshiKaun() {
     <div>
       <p className="stamp">Detective</p>
       <h1 className="font-serif mt-3 text-4xl">{DETECTIVE_CASE.title}</h1>
-      <div className="sticky top-[57px] z-20 mt-2 border border-black/25 bg-[#f7edd2] px-3 py-2">
+      <div className="case-slip sticky z-30 mt-2 px-3 py-2" style={{ top: "var(--header-h)" }}>
         <p className="text-sm">
           {"❤️".repeat(save.hearts)}
           {"🖤".repeat(3 - save.hearts)} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
@@ -142,7 +142,7 @@ export function DoshiKaun() {
         {DETECTIVE_CASE.clues.map((clue) => (
           <button
             key={clue.id}
-            className="clipping tap text-left text-sm"
+            className="case-note tap text-left"
             onClick={() =>
               setSave((current) =>
                 current.clues.includes(clue.id)
@@ -165,13 +165,13 @@ export function DoshiKaun() {
             {suspect.statements.map((statement) => (
               <button
                 key={statement.id}
-                className={`tap mt-2 block w-full border px-3 py-2 text-left text-sm ${save.picked === statement.id ? "bg-[#8f1d1d] text-[#f8f1de]" : ""}`}
+                className={`case-note tap mt-2 block w-full px-3 py-3 text-left ${save.picked === statement.id ? "case-note-on" : ""}`}
                 onClick={() => setSave((current) => ({ ...current, picked: statement.id, message: statement.text }))}
               >
                 {statement.text}
               </button>
             ))}
-            <button className="chip tap mt-2 px-3 text-xs" onClick={() => accuse(suspect.id)}>
+            <button className="stamp-btn tap mt-3 px-3 text-sm" onClick={() => accuse(suspect.id)}>
               Ilzaam: {suspect.name}
             </button>
           </section>
@@ -182,7 +182,7 @@ export function DoshiKaun() {
         {save.clues.map((id) => {
           const clue = DETECTIVE_CASE.clues.find((item) => item.id === id);
           return (
-            <button key={id} className="chip tap px-3 text-xs" onClick={() => present(id)}>
+            <button key={id} className="case-note tap px-3 text-sm" onClick={() => present(id)}>
               {clue?.label}
             </button>
           );

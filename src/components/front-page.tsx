@@ -49,9 +49,9 @@ export function FrontPage() {
           <span>Issue {issueNumber(now)}</span>
           <span>doconfess.com</span>
         </div>
-        <h1>Confess Times</h1>
-        <p className="text-sm">{dateLabel}</p>
-        <p className="mt-1 text-sm italic">Feel free to express yourself</p>
+        <h1 className="font-mast">Confess Times</h1>
+        <p className="font-type text-sm">{dateLabel}</p>
+        <p className="mt-1 text-base italic">Feel free to express yourself</p>
       </header>
 
       <div className="ticker" aria-live="polite">
@@ -64,7 +64,7 @@ export function FrontPage() {
         <article className="clipping mb-4">
           <p className="stamp">Breaking Kalesh</p>
           <h2 className="font-serif mt-3 text-3xl leading-tight">{court.daily.title}</h2>
-          <p className="mt-2 text-sm leading-6">{court.daily.partyA}</p>
+          <p className="mt-2 text-[17px] leading-7">{court.daily.partyA}</p>
           <p className="stamp mt-3">Faisla raat 9 baje</p>
           <p className="mt-2 text-sm">
             {court.closed ? "Aaj ka faisla aa chuka hai." : `Countdown: ${hours}h ${minutes}m`}

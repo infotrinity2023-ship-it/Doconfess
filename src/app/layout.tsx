@@ -1,20 +1,48 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Source_Serif_4 } from "next/font/google";
+import {
+  Libre_Baskerville,
+  Noto_Serif_Devanagari,
+  Playfair_Display,
+  Special_Elite,
+  UnifrakturMaguntia,
+} from "next/font/google";
 import { PaperBackdrop } from "@/components/paper-backdrop";
 import { Providers } from "@/components/providers";
 import { Shell } from "@/components/shell";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_TITLE, SITE_URL, absoluteUrl } from "@/lib/site";
 import "./globals.css";
 
-const sans = Source_Serif_4({
+const body = Libre_Baskerville({
   subsets: ["latin"],
-  variable: "--font-sans",
+  weight: ["400", "700"],
+  variable: "--font-body",
   display: "swap",
 });
 
 const serif = Playfair_Display({
   subsets: ["latin"],
   variable: "--font-serif",
+  display: "swap",
+});
+
+const mast = UnifrakturMaguntia({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-mast",
+  display: "swap",
+});
+
+const typewriter = Special_Elite({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-type",
+  display: "swap",
+});
+
+const hindi = Noto_Serif_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "700"],
+  variable: "--font-deva",
   display: "swap",
 });
 
@@ -56,7 +84,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
       </head>
-      <body className={`${sans.variable} ${serif.variable} antialiased`}>
+      <body className={`${body.variable} ${serif.variable} ${mast.variable} ${typewriter.variable} ${hindi.variable} antialiased`}>
         <PaperBackdrop />
         <div className="relative z-10">
           <Providers>

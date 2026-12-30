@@ -155,7 +155,7 @@ export function ConfessionCardView({
       className={`confess-card stagger p-5 pl-6 ${detail ? "glow-border" : ""} ${local.postType === "unsent" ? "letter-card" : ""} ${
         local.postType === "midnight" ? "type-tile-moon" : ""
       }`}
-      style={{ ...cardStyle, boxShadow: `0 12px 30px ${typeLook.glow}` }}
+      style={cardStyle}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">

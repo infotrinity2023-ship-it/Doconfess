@@ -14,7 +14,7 @@ export const GAME_FILES: GameFile[] = [
     href: "/khel/room-404",
     kind: "Escape Room",
     title: "Room 404",
-    blurb: "Hotel ka locked kamra. Clock, photo, drawer, book. Darwaza tabhi khulega.",
+    blurb: "Purana hotel, Room 404. Adhoora confession, teen deewarein, aur night manager ke lautne se pehle nikalna.",
     difficulty: "Medium",
     minutes: "15-20 min",
   },

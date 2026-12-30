@@ -407,7 +407,7 @@ export async function recordGamePlay(input: {
     [input.deviceId, input.gameId],
   );
   const id = randomUUID();
-  const hints = Math.max(0, Math.min(20, Math.floor(input.hints)));
+  const hints = Math.max(0, Math.min(40, Math.floor(input.hints)));
   await sql(
     `insert into game_plays (id, device_id, game_id, seconds, mistakes, hints, grid) values ($1, $2, $3, $4, $5, $6, $7)`,
     [
