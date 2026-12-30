@@ -73,7 +73,7 @@ export function FeedHero() {
       )}
       {(pulse?.topPolls.length ?? 0) > 0 && (
         <div>
-          <p className="mb-2 text-sm text-cyan-100">📊 {t("topPolls")}</p>
+          <p className="mb-2 text-sm text-[#1c140c]">📊 {t("topPolls")}</p>
           <div className="drama-rail">
             {pulse?.topPolls.map((item) => (
               <Link key={item.id} href={`/c/${item.id}`} className="glass rounded-3xl p-3">

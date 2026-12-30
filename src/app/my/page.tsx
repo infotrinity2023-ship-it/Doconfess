@@ -18,6 +18,7 @@ export default function MyPage() {
   const [comments, setComments] = useState<Array<CommentItem & { confessionBody: string }>>([]);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [juror, setJuror] = useState<{ rank: string; xp: number; streak: number } | null>(null);
 
   async function load() {
     const data = await api<{
@@ -33,6 +34,9 @@ export default function MyPage() {
 
   useEffect(() => {
     load().catch(() => setLoaded(true));
+    api<{ me: { rank: string; xp: number; streak: number } }>("/api/court/leaderboard")
+      .then((data) => setJuror(data.me))
+      .catch(() => undefined);
   }, []);
 
   async function deleteComment(id: string) {
@@ -49,6 +53,11 @@ export default function MyPage() {
           <AliasAvatar alias={alias} size={44} />
           <p className="text-sm text-fuchsia-200">{alias}</p>
         </div>
+      )}
+      {juror && (
+        <p className="mt-2 text-sm">
+          {juror.rank} · {juror.xp} XP · streak {juror.streak}
+        </p>
       )}
       <h2 className="mt-6 text-lg">{t("myConfessions")}</h2>
       <div className="mt-3 space-y-4">

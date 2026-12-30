@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import HomeFeed from "@/components/home-feed";
+import { FrontPage } from "@/components/front-page";
 import { SITE_DESCRIPTION, SITE_TITLE, absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -23,5 +23,5 @@ export const metadata: Metadata = {
 };
 
 export default function FeedPage() {
-  return <HomeFeed />;
+  return <FrontPage />;
 }

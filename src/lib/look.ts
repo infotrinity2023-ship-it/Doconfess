@@ -5,16 +5,16 @@ export const CATEGORY_LOOK: Record<
   Category,
   { emoji: string; from: string; to: string; glow: string; chip: string }
 > = {
-  Love: { emoji: "❤️", from: "#fb7185", to: "#f472b6", glow: "rgba(251,113,133,0.35)", chip: "bg-rose-400/15 text-rose-50 border-rose-300/30" },
-  Crush: { emoji: "💗", from: "#fb7185", to: "#fdba74", glow: "rgba(251,146,120,0.35)", chip: "bg-orange-400/15 text-orange-50 border-orange-300/30" },
-  Family: { emoji: "🫶", from: "#fbbf24", to: "#f59e0b", glow: "rgba(251,191,36,0.32)", chip: "bg-amber-400/15 text-amber-50 border-amber-300/30" },
-  "College/School": { emoji: "🎓", from: "#38bdf8", to: "#818cf8", glow: "rgba(56,189,248,0.32)", chip: "bg-sky-400/15 text-sky-50 border-sky-300/30" },
-  Work: { emoji: "💼", from: "#818cf8", to: "#64748b", glow: "rgba(129,140,248,0.32)", chip: "bg-indigo-400/15 text-indigo-50 border-indigo-300/30" },
-  Secrets: { emoji: "🤫", from: "#a855f7", to: "#6d28d9", glow: "rgba(168,85,247,0.35)", chip: "bg-purple-400/15 text-purple-50 border-purple-300/30" },
-  Funny: { emoji: "😄", from: "#facc15", to: "#fb923c", glow: "rgba(250,204,21,0.32)", chip: "bg-yellow-300/15 text-yellow-50 border-yellow-200/30" },
-  Regret: { emoji: "🌧️", from: "#94a3b8", to: "#64748b", glow: "rgba(148,163,184,0.3)", chip: "bg-slate-400/15 text-slate-50 border-slate-300/30" },
-  "Mental health": { emoji: "🌿", from: "#2dd4bf", to: "#22d3ee", glow: "rgba(45,212,191,0.32)", chip: "bg-teal-400/15 text-teal-50 border-teal-300/30" },
-  Other: { emoji: "✨", from: "#c4b5fd", to: "#f9a8d4", glow: "rgba(196,181,253,0.28)", chip: "bg-white/10 text-white border-white/15" },
+  Love: { emoji: "❤️", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  Crush: { emoji: "💗", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  Family: { emoji: "🫶", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  "College/School": { emoji: "🎓", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  Work: { emoji: "💼", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  Secrets: { emoji: "🤫", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  Funny: { emoji: "😄", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  Regret: { emoji: "🌧️", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  "Mental health": { emoji: "🌿", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
+  Other: { emoji: "✨", from: "#8f1d1d", to: "#b45309", glow: "rgba(143,29,29,0.18)", chip: "border-black/30 text-[#1c140c]" },
 };
 
 const ANIMAL_EMOJI: Record<string, string> = {

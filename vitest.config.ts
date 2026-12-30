@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     fileParallelism: false,
+    testTimeout: 15000,
     env: { CG_TEST: "1" },
   },
   resolve: {

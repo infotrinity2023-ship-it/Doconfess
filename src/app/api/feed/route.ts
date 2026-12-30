@@ -9,10 +9,10 @@ export async function GET(request: Request) {
   try {
     startModerationSweep();
     const url = new URL(request.url);
-    const tab = (url.searchParams.get("tab") ?? "trending") as FeedTab;
+    const tab = (url.searchParams.get("tab") ?? "latest") as FeedTab;
     const range = (url.searchParams.get("range") ?? "all") as TopRange;
     const items = await listFeed({
-      tab: tab === "latest" || tab === "top" ? tab : "trending",
+      tab: tab === "trending" || tab === "top" ? tab : "latest",
       range: range === "today" || range === "week" ? range : "all",
       category: url.searchParams.get("category"),
       country: url.searchParams.get("country"),

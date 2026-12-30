@@ -19,22 +19,22 @@ export const INTENT_META: Record<
 > = {
   need_advice: {
     icon: "💡",
-    className: "bg-amber-400/15 text-amber-100 border-amber-300/25",
+    className: "border-black/30 text-[#1c140c]",
     labelKey: "needAdvice",
   },
   just_listen: {
     icon: "🤍",
-    className: "bg-violet-400/15 text-violet-100 border-violet-300/25",
+    className: "border-black/30 text-[#1c140c]",
     labelKey: "justListen",
   },
   similar_experiences: {
     icon: "🫶",
-    className: "bg-teal-400/15 text-teal-100 border-teal-300/25",
+    className: "border-black/30 text-[#1c140c]",
     labelKey: "similarExperiences",
   },
   different_perspectives: {
     icon: "🪞",
-    className: "bg-pink-400/15 text-pink-100 border-pink-300/25",
+    className: "border-black/30 text-[#1c140c]",
     labelKey: "differentPerspectives",
   },
 };

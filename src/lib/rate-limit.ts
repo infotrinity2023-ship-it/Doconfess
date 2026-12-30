@@ -1,6 +1,6 @@
 import { sql, sqlOne } from "./db";
 
-export type RateKind = "post" | "comment" | "reaction" | "report" | "poll";
+export type RateKind = "post" | "comment" | "reaction" | "report" | "poll" | "vote" | "case";
 
 const ADMIN_LOGIN_WINDOW_MINUTES = 15;
 const ADMIN_LOGIN_IP_FAILURES = 5;
@@ -12,6 +12,8 @@ const LIMITS: Record<RateKind, { device: number; ip: number; windowMinutes: numb
   reaction: { device: 80, ip: 120, windowMinutes: 60 },
   report: { device: 10, ip: 15, windowMinutes: 60 },
   poll: { device: 40, ip: 60, windowMinutes: 60 },
+  vote: { device: 40, ip: 60, windowMinutes: 60 },
+  case: { device: 5, ip: 8, windowMinutes: 60 },
 };
 
 export class RateLimitError extends Error {

@@ -5,9 +5,9 @@ import { useApp } from "./providers";
 export function SupportBanner() {
   const { t } = useApp();
   return (
-    <div className="mt-3 rounded-2xl border border-sky-300/20 bg-sky-400/10 px-3 py-3 text-sm leading-6 text-sky-50">
+    <div className="mt-3 rounded-2xl border border-black/20 bg-[#fff8e6] px-3 py-3 text-sm leading-6 text-[#1c140c]">
       <p className="font-medium">{t("supportTitle")}</p>
-      <p className="text-sky-100/80">{t("supportBody")}</p>
+      <p className="text-[var(--muted)]">{t("supportBody")}</p>
       <p className="mt-1">
         <a className="underline" href="https://findahelpline.com" target="_blank" rel="noreferrer">
           findahelpline.com

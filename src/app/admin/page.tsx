@@ -17,6 +17,7 @@ type Queue = {
   }>;
   comments: Array<{ id: string; body: string; alias: string; report_count: number; hidden: boolean; pending_review?: boolean }>;
   logs?: Array<{ id: string; target_type: string; target_id: string; action: string; reason: string; detail: string | null; created_at: string }>;
+  cases?: Array<{ id: string; title: string; category: string; party_a: string; party_b: string | null }>;
 };
 
 function excerpt(text: string) {
@@ -102,7 +103,24 @@ export default function AdminPage() {
     <div className="mx-auto max-w-3xl">
       <h1 className="font-serif text-4xl">{t("admin")}</h1>
       <div className="mt-5 space-y-3">
-        {(queue?.confessions.length ?? 0) === 0 && (queue?.comments.length ?? 0) === 0 && (
+        {(queue?.cases?.length ?? 0) > 0 && <h2 className="font-serif text-2xl">Kalesh approval queue</h2>}
+        {queue?.cases?.map((item) => (
+          <div key={item.id} className="glass rounded-3xl p-4">
+            <p className="text-xs uppercase tracking-wide">{item.category}</p>
+            <h3 className="font-serif text-xl">{item.title}</h3>
+            <p className="mt-2 text-sm leading-6">{excerpt(item.party_a)}</p>
+            {item.party_b && <p className="mt-2 text-sm leading-6">{excerpt(item.party_b)}</p>}
+            <div className="mt-2 flex gap-2">
+              <button className="chip tap rounded-full px-3 text-xs" onClick={() => act("approve", "case", item.id)}>
+                Approve
+              </button>
+              <button className="chip tap rounded-full px-3 text-xs" onClick={() => act("reject", "case", item.id)}>
+                Reject
+              </button>
+            </div>
+          </div>
+        ))}
+        {(queue?.confessions.length ?? 0) === 0 && (queue?.comments.length ?? 0) === 0 && (queue?.cases?.length ?? 0) === 0 && (
           <EmptyState title={t("noReports")} body={t("empty")} />
         )}
         {queue?.confessions.map((item) => (

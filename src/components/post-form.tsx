@@ -169,7 +169,7 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={t("titlePlaceholder")}
-          className="font-serif min-h-11 w-full bg-transparent text-xl outline-none placeholder:font-sans placeholder:text-white/35"
+          className="font-serif min-h-11 w-full bg-transparent text-xl outline-none placeholder:font-sans placeholder:text-[var(--muted)]"
         />
         <EmojiPicker onPick={insertTitle} />
       </div>
@@ -181,7 +181,7 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder={postType === "unsent" ? "Dear ..." : postType === "polls" ? t("pollBodyHint") : t("placeholder")}
-        className="mt-2 min-h-40 w-full resize-none bg-transparent text-lg leading-8 outline-none placeholder:text-white/35"
+        className="mt-2 min-h-40 w-full resize-none bg-transparent text-lg leading-8 outline-none placeholder:text-[var(--muted)]"
       />
       <div className="mt-2 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -251,7 +251,7 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
         <select
           value={country}
           onChange={(e) => setCountry(e.target.value)}
-          className="mt-1 w-full rounded-2xl border border-white/10 bg-[#14111f] px-3 py-3"
+          className="mt-1 w-full rounded-2xl border border-black/20 bg-[#fff8e8] px-3 py-3 text-[#1c140c]"
         >
           <option value="HIDDEN">{t("hidden")}</option>
           {COUNTRIES.map((item) => (
@@ -284,7 +284,7 @@ export function PostForm({ onPosted }: { onPosted?: (card: ConfessionCard) => vo
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder={postType === "unsent" ? "Dear ..." : postType === "polls" ? t("pollBodyHint") : t("placeholder")}
-            className="w-full bg-transparent text-lg leading-8 outline-none placeholder:text-white/35"
+            className="w-full bg-transparent text-lg leading-8 outline-none placeholder:text-[var(--muted)]"
             autoFocus
           />
           <div className="mt-3 flex items-center justify-between gap-2">

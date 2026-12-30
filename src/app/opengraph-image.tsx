@@ -15,13 +15,13 @@ export default function OgImage() {
           flexDirection: "column",
           justifyContent: "center",
           padding: 72,
-          background: "linear-gradient(135deg, #07060f, #1a1030 45%, #3b1238)",
-          color: "white",
+          background: "#f3e6c4",
+          color: "#1c140c",
         }}
       >
-        <div style={{ fontSize: 28, color: "#e9d5ff" }}>Anonymous · Worldwide</div>
+        <div style={{ fontSize: 28 }}>Confess Times · doconfess.com</div>
         <div style={{ fontSize: 84, fontWeight: 700, marginTop: 16 }}>DoConfess</div>
-        <div style={{ fontSize: 32, color: "#f9a8d4", marginTop: 18 }}>Feel free to express yourself</div>
+        <div style={{ fontSize: 32, color: "#8f1d1d", marginTop: 18 }}>Feel free to express yourself</div>
       </div>
     ),
     size,

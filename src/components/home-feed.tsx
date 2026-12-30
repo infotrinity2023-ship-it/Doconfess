@@ -17,10 +17,10 @@ import type { ConfessionCard, FeedTab, TopRange } from "@/lib/types";
 
 const TABS: FeedTab[] = ["trending", "latest", "top"];
 
-export default function HomeFeed() {
+export default function HomeFeed({ compact = false }: { compact?: boolean }) {
   return (
     <Suspense fallback={<FeedSkeleton />}>
-      <FeedInner />
+      <FeedInner compact={compact} />
     </Suspense>
   );
 }
@@ -35,10 +35,10 @@ function FeedSkeleton() {
   );
 }
 
-function FeedInner() {
+function FeedInner({ compact }: { compact: boolean }) {
   const { t, myCountry } = useApp();
   const search = useSearchParams();
-  const [tab, setTab] = useState<FeedTab>("trending");
+  const [tab, setTab] = useState<FeedTab>("latest");
   const [range, setRange] = useState<TopRange>("week");
   const [category, setCategory] = useState(search.get("category") ?? "");
   const [country, setCountry] = useState(search.get("country") ?? "");
@@ -171,7 +171,7 @@ function FeedInner() {
           </button>
         ))}
       </div>
-      {!postType && (
+      {!compact && !postType && (
         <div className="mb-4">
           <TypeTiles
             value={postType}
@@ -196,7 +196,8 @@ function FeedInner() {
             ref={(node) => {
               tabRefs.current[index] = node;
             }}
-            className={`tap px-3 text-sm ${tab === key ? "text-white" : "text-[var(--muted)]"}`}
+            aria-pressed={tab === key}
+            className={`tap px-3 text-sm ${tab === key ? "font-bold text-[#8f1d1d]" : "text-[var(--muted)]"}`}
             onClick={() => setTab(key)}
           >
             {t(key)}

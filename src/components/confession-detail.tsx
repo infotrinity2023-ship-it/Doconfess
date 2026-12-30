@@ -82,7 +82,7 @@ export function ConfessionDetail({ id }: { id: string }) {
           {t("comments")} · {comments.length}
         </h2>
         {card.intent === "just_listen" && (
-          <p className="mt-2 rounded-2xl border border-violet-300/20 bg-violet-400/10 px-3 py-2 text-sm text-violet-50">
+          <p className="mt-2 rounded-2xl border border-black/20 bg-[#fff8e6] px-3 py-2 text-sm text-[#1c140c]">
             {t("listenNote")}
           </p>
         )}

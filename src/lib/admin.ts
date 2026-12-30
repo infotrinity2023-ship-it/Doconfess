@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { listPendingCases } from "./kalesh";
 import { sql, sqlOne } from "./db";
 import { readCookie, safeEqual } from "./http";
 
@@ -54,7 +55,8 @@ export async function listModerationQueue() {
     `select id, target_type, target_id, action, reason, detail, created_at
      from moderation_log order by created_at desc limit 100`,
   );
-  return { confessions, comments, reports, logs };
+  const cases = await listPendingCases();
+  return { confessions, comments, reports, logs, cases };
 }
 
 export async function adminAct(

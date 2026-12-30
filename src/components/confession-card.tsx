@@ -125,6 +125,15 @@ export function ConfessionCardView({
     setToast(t("reported"));
   }
 
+  async function proposeCourt() {
+    try {
+      await api("/api/court/propose", { method: "POST", body: JSON.stringify({ confessionId: local.id }) });
+      setToast("Court queue mein chala gaya");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Could not send");
+    }
+  }
+
   async function remove() {
     await api(`/api/confessions/${local.id}`, { method: "DELETE" });
     setConfirmDelete(false);
@@ -274,6 +283,11 @@ export function ConfessionCardView({
         <button className="chip tap rounded-full px-3" onClick={() => setReportOpen((v) => !v)}>
           {t("report")}
         </button>
+        {local.postType === "gossip" && (
+          <button className="chip tap rounded-full px-3" onClick={proposeCourt}>
+            Court mein le jao
+          </button>
+        )}
         {local.isMine && (
           <button className="chip tap rounded-full px-3" onClick={() => setConfirmDelete(true)}>
             {t("delete")}

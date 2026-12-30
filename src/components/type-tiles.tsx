@@ -6,7 +6,7 @@ import { GOSSIP_TOPICS, POST_TYPE_META, POST_TYPES, isMidnightHour, type GossipT
 export { isMidnightHour };
 
 export function TypeIcon({ type }: { type: PostType }) {
-  const stroke = "#c4b5fd";
+  const stroke = "#1c140c";
   if (type === "confess") {
     return (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke={stroke} strokeWidth="1.7" aria-hidden>

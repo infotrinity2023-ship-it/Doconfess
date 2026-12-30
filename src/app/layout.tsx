@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
-import { DM_Sans, Fraunces } from "next/font/google";
-import { Aurora } from "@/components/aurora";
+import { Playfair_Display, Source_Serif_4 } from "next/font/google";
+import { PaperBackdrop } from "@/components/paper-backdrop";
 import { Providers } from "@/components/providers";
 import { Shell } from "@/components/shell";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_TITLE, SITE_URL, absoluteUrl } from "@/lib/site";
 import "./globals.css";
 
-const sans = DM_Sans({
+const sans = Source_Serif_4({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const serif = Fraunces({
+const serif = Playfair_Display({
   subsets: ["latin"],
   variable: "--font-serif",
   display: "swap",
@@ -57,7 +57,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
       </head>
       <body className={`${sans.variable} ${serif.variable} antialiased`}>
-        <Aurora />
+        <PaperBackdrop />
         <div className="relative z-10">
           <Providers>
             <Shell>{children}</Shell>

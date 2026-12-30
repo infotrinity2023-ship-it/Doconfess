@@ -411,7 +411,8 @@ export async function listFeed(opts: {
   let order = "c.pinned desc, c.created_at desc, c.id desc";
   if (opts.tab === "trending") {
     order = `c.pinned desc,
-      ((c.reaction_count * 2.0 + c.comment_count * 3.0 + 1.0)
+      ((c.reaction_count * 2.0 + c.comment_count * 3.0 + 1.0
+        + case when c.created_at > now() - interval '24 hours' then 18.0 else 0.0 end)
         / power(extract(epoch from (now() - c.created_at)) / 3600.0 + 2.0, 1.35)) desc,
       c.created_at desc`;
   } else if (opts.tab === "top") {
