@@ -348,6 +348,16 @@ export async function createConfession(input: {
   return card;
 }
 
+export async function getPostVisibility(id: string): Promise<"public" | "hidden" | "missing"> {
+  if (!isUuid(id)) return "missing";
+  const row = await sqlOne<{ hidden: boolean; deleted: boolean }>(
+    `select hidden, deleted from confessions where id = $1`,
+    [id],
+  );
+  if (!row || row.deleted) return "missing";
+  return row.hidden ? "hidden" : "public";
+}
+
 export async function getConfession(id: string, deviceId: string | null): Promise<ConfessionCard | null> {
   if (!isUuid(id)) return null;
   const row = await sqlOne<ConfessionRow>(

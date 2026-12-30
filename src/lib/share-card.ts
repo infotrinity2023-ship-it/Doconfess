@@ -1,5 +1,6 @@
 import type { ConfessionCard } from "./types";
 import { countryOf } from "./countries";
+import { postShareUrl } from "./site";
 
 export async function downloadShareCard(card: ConfessionCard) {
   const canvas = document.createElement("canvas");
@@ -52,6 +53,7 @@ export async function downloadShareCard(card: ConfessionCard) {
   ctx.font = "30px sans-serif";
   ctx.fillText(card.alias, 90, 1720);
   ctx.fillText("Feel free to express yourself", 90, 1770);
+  ctx.fillText(postShareUrl(card.id), 90, 1820);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return;

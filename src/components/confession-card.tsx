@@ -8,6 +8,7 @@ import { countryOf } from "@/lib/countries";
 import { categoryLook } from "@/lib/look";
 import type { ConfessionCard as Card } from "@/lib/types";
 import { downloadShareCard } from "@/lib/share-card";
+import { postShareUrl } from "@/lib/site";
 import { isStickerId } from "@/lib/stickers";
 import { POST_TYPE_META } from "@/lib/post-types";
 import { wordCount } from "@/lib/unicode";
@@ -93,7 +94,7 @@ export function ConfessionCardView({
   }
 
   async function copyLink() {
-    const url = `${location.origin}/c/${local.id}`;
+    const url = postShareUrl(local.id);
     try {
       await navigator.clipboard.writeText(url);
       setToast(t("copied"));
@@ -103,7 +104,7 @@ export function ConfessionCardView({
   }
 
   async function share() {
-    const url = `${location.origin}/c/${local.id}`;
+    const url = postShareUrl(local.id);
     if (navigator.share) {
       try {
         await navigator.share({ title: local.title || "DoConfess", text: local.body.slice(0, 80), url });

@@ -1,0 +1,53 @@
+import type { MetadataRoute } from "next";
+import { CATEGORIES } from "@/lib/categories";
+import { sql } from "@/lib/db";
+import { POST_TYPES } from "@/lib/post-types";
+import { absoluteUrl } from "@/lib/site";
+
+export const dynamic = "force-dynamic";
+
+const SITEMAP_POST_LIMIT = 5000;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date();
+  const pages: MetadataRoute.Sitemap = [
+    { url: absoluteUrl("/"), lastModified: now, changeFrequency: "hourly", priority: 1 },
+    { url: absoluteUrl("/explore"), lastModified: now, changeFrequency: "daily", priority: 0.8 },
+    { url: absoluteUrl("/guidelines"), lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+  ];
+
+  for (const type of POST_TYPES) {
+    pages.push({
+      url: absoluteUrl(`/?type=${type}`),
+      lastModified: now,
+      changeFrequency: "hourly",
+      priority: 0.7,
+    });
+  }
+  for (const category of CATEGORIES) {
+    pages.push({
+      url: absoluteUrl(`/?category=${encodeURIComponent(category)}`),
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.6,
+    });
+  }
+
+  const posts = await sql<{ id: string; created_at: string | Date }>(
+    `select id, created_at
+     from confessions
+     where deleted = false and hidden = false
+     order by created_at desc
+     limit $1`,
+    [SITEMAP_POST_LIMIT],
+  );
+  for (const post of posts) {
+    pages.push({
+      url: absoluteUrl(`/c/${post.id}`),
+      lastModified: new Date(post.created_at),
+      changeFrequency: "daily",
+      priority: 0.5,
+    });
+  }
+  return pages;
+}
