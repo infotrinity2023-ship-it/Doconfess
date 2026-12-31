@@ -1,11 +1,33 @@
+export const GAME_IDS = [
+  "room-404",
+  "doshi-kaun",
+  "crime-iq",
+  "30-second-witness",
+  "something-isnt-right",
+  "impossible-journey",
+  "evidence-auction",
+  "last-dinner",
+  "false-confession",
+  "objection",
+  "confession-roulette",
+] as const;
+
+export type GameId = (typeof GAME_IDS)[number];
+
+export function isGameId(value: string): value is GameId {
+  return (GAME_IDS as readonly string[]).includes(value);
+}
+
 export type GameFile = {
-  id: "room-404" | "doshi-kaun";
+  id: GameId;
   href: string;
-  kind: "Escape Room" | "Detective";
+  kind: string;
   title: string;
   blurb: string;
   difficulty: string;
   minutes: string;
+  cover: string;
+  isNew: boolean;
 };
 
 export const GAME_FILES: GameFile[] = [
@@ -17,6 +39,8 @@ export const GAME_FILES: GameFile[] = [
     blurb: "Purana hotel, Room 404. Adhoora confession, teen deewarein, aur night manager ke lautne se pehle nikalna.",
     difficulty: "Medium",
     minutes: "15-20 min",
+    cover: "/khel/room-404.svg",
+    isNew: false,
   },
   {
     id: "doshi-kaun",
@@ -26,6 +50,107 @@ export const GAME_FILES: GameFile[] = [
     blurb: "Clues uthao, bayaan suno, contradiction pakdo, phir ilzaam lagao.",
     difficulty: "Medium",
     minutes: "10-15 min",
+    cover: "/khel/doshi-kaun.svg",
+    isNew: false,
+  },
+  {
+    id: "crime-iq",
+    href: "/khel/crime-iq",
+    kind: "Puzzle",
+    title: "Crime IQ",
+    blurb: "Gear, tala, nishaan aur aaina. Sahi jawab pe gears ghoomte hain.",
+    difficulty: "Easy-Hard",
+    minutes: "8-12 min",
+    cover: "/khel/crime-iq.webp",
+    isNew: true,
+  },
+  {
+    id: "30-second-witness",
+    href: "/khel/30-second-witness",
+    kind: "Memory",
+    title: "30-Second Witness",
+    blurb: "Scene 30 second dikhegi, phir gayab. Paanch sawaal, yaad se.",
+    difficulty: "Medium",
+    minutes: "5-7 min",
+    cover: "/khel/30-second-witness.webp",
+    isNew: true,
+  },
+  {
+    id: "something-isnt-right",
+    href: "/khel/something-isnt-right",
+    kind: "Spot",
+    title: "Something Isn't Right",
+    blurb: "Scene mein paanch cheezein galat hain. Ungli se pakdo.",
+    difficulty: "Medium",
+    minutes: "6-8 min",
+    cover: "/khel/something-isnt-right.webp",
+    isNew: true,
+  },
+  {
+    id: "impossible-journey",
+    href: "/khel/impossible-journey",
+    kind: "Alibi",
+    title: "The Impossible Journey",
+    blurb: "Ticket, time-table aur bayaan. Kaunsa safar ho hi nahi sakta?",
+    difficulty: "Medium",
+    minutes: "7-10 min",
+    cover: "/khel/impossible-journey.webp",
+    isNew: true,
+  },
+  {
+    id: "evidence-auction",
+    href: "/khel/evidence-auction",
+    kind: "Auction",
+    title: "The Evidence Auction",
+    blurb: "Das clue, sirf chaar kharid sakte ho. Phir doshi ka naam.",
+    difficulty: "Hard",
+    minutes: "6-8 min",
+    cover: "/khel/evidence-auction.webp",
+    isNew: true,
+  },
+  {
+    id: "last-dinner",
+    href: "/khel/last-dinner",
+    kind: "Logic",
+    title: "The Last Dinner",
+    blurb: "Baithak, rishte aur bayaan. Soup ke neeche letter kisne rakha?",
+    difficulty: "Hard",
+    minutes: "8-10 min",
+    cover: "/khel/last-dinner.webp",
+    isNew: true,
+  },
+  {
+    id: "false-confession",
+    href: "/khel/false-confession",
+    kind: "Mystery",
+    title: "The False Confession",
+    blurb: "Ek ne maan liya. Saboot kehte hain, yeh iqbaal jhootha hai.",
+    difficulty: "Medium",
+    minutes: "6-8 min",
+    cover: "/khel/false-confession.webp",
+    isNew: true,
+  },
+  {
+    id: "objection",
+    href: "/khel/objection",
+    kind: "Court",
+    title: "Objection!",
+    blurb: "Saamne wale vakil ki line pakdo, galti batao, saboot pesh karo.",
+    difficulty: "Medium",
+    minutes: "6-8 min",
+    cover: "/khel/objection.webp",
+    isNew: true,
+  },
+  {
+    id: "confession-roulette",
+    href: "/khel/confession-roulette",
+    kind: "Judgment",
+    title: "Confession Roulette",
+    blurb: "Gumnaam note. Clue padho, phir bolo: sach, jhooth, ya adhoora.",
+    difficulty: "Easy",
+    minutes: "4-6 min",
+    cover: "/khel/confession-roulette.webp",
+    isNew: true,
   },
 ];
 

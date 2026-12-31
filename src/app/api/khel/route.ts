@@ -1,4 +1,5 @@
 import { gameStats, recordGamePlay } from "@/lib/kalesh";
+import { isGameId } from "@/lib/games";
 import { assertSameOriginWrite, errorResponse, json, requireDeviceId } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const gameId = new URL(request.url).searchParams.get("game") ?? "";
-    if (gameId !== "room-404" && gameId !== "doshi-kaun") return json({ error: "Unknown case file" }, 400);
+    if (!isGameId(gameId)) return json({ error: "Unknown case file" }, 400);
     return json(await gameStats(gameId));
   } catch (error) {
     return errorResponse(error);

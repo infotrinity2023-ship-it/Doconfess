@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
+import type { GameId } from "@/lib/games";
 import { absoluteUrl } from "@/lib/site";
 
 export function GameResult({
@@ -14,7 +15,7 @@ export function GameResult({
   won,
 }: {
   title: string;
-  gameId: "room-404" | "doshi-kaun";
+  gameId: GameId;
   seconds: number;
   mistakes: number;
   hints: number;

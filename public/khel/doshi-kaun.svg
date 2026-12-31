@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Doshi Kaun">
+  <rect width="640" height="360" fill="#e7d3a4"/>
+  <rect x="18" y="18" width="604" height="324" fill="#f3e6c4" stroke="#2b2118" stroke-width="3"/>
+  <text x="40" y="58" font-family="Georgia, serif" font-size="18" fill="#5c4632">DAILY CHRONICLE · DETECTIVE</text>
+  <text x="40" y="128" font-family="Georgia, serif" font-size="56" fill="#2b2118">DOSHI KAUN</text>
+  <text x="40" y="168" font-family="Georgia, serif" font-size="22" fill="#8b2e1f">Office ka gayab laptop.</text>
+  <rect x="430" y="188" width="150" height="96" rx="6" fill="#2b2118"/>
+  <rect x="446" y="202" width="118" height="62" fill="#d7c49a"/>
+  <rect x="48" y="214" width="200" height="16" fill="#8b2e1f"/>
+  <text x="40" y="320" font-family="Georgia, serif" font-size="16" fill="#2b2118">CLUES · BAYAAN · ILZAAM</text>
+</svg>

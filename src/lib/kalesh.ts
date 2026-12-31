@@ -13,6 +13,7 @@ import {
   VERDICT_LABEL,
   type KaleshChoice,
 } from "./kalesh-time";
+import { isGameId } from "./games";
 import { reviewText } from "./moderation";
 
 export type Evidence = { speaker: "A" | "B"; text: string };
@@ -398,7 +399,7 @@ export async function recordGamePlay(input: {
   hints: number;
   grid: string;
 }) {
-  if (input.gameId !== "room-404" && input.gameId !== "doshi-kaun") {
+  if (!isGameId(input.gameId)) {
     throw Object.assign(new Error("Unknown case file."), { status: 400 });
   }
   await ensureDevice(input.deviceId);
@@ -415,7 +416,7 @@ export async function recordGamePlay(input: {
       input.deviceId,
       input.gameId,
       Math.max(0, Math.min(60 * 60, Math.floor(input.seconds))),
-      Math.max(0, Math.min(20, Math.floor(input.mistakes))),
+      Math.max(0, Math.min(40, Math.floor(input.mistakes))),
       hints,
       input.grid.slice(0, 80),
     ],

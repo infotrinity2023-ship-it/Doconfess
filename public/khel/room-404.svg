@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Room 404">
+  <rect width="640" height="360" fill="#e7d3a4"/>
+  <rect x="18" y="18" width="604" height="324" fill="#f3e6c4" stroke="#2b2118" stroke-width="3"/>
+  <text x="40" y="58" font-family="Georgia, serif" font-size="18" fill="#5c4632">DAILY CHRONICLE · CASE FILE</text>
+  <text x="40" y="128" font-family="Georgia, serif" font-size="64" fill="#2b2118">ROOM 404</text>
+  <text x="40" y="168" font-family="Georgia, serif" font-size="22" fill="#8b2e1f">Purana hotel. Adhoora confession.</text>
+  <rect x="430" y="190" width="150" height="110" fill="#6b4a2b" stroke="#2b2118" stroke-width="3"/>
+  <circle cx="555" cy="245" r="8" fill="#d4b46a"/>
+  <rect x="48" y="210" width="220" height="18" fill="#8b2e1f"/>
+  <rect x="48" y="242" width="160" height="12" fill="#2b2118" opacity="0.35"/>
+  <text x="40" y="320" font-family="Georgia, serif" font-size="16" fill="#2b2118">ESCAPE ROOM · 15-20 MIN</text>
+</svg>
