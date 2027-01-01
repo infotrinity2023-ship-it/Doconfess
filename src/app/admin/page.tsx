@@ -126,7 +126,7 @@ export default function AdminPage() {
     const res = await fetch("/api/admin/import", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ backup, replace: true }),
+      body: JSON.stringify({ backup }),
     });
     const data = await res.json().catch(() => ({}));
     setBackupNote(res.ok ? "Backup imported." : data.error || "Import failed.");
@@ -138,7 +138,7 @@ export default function AdminPage() {
     const res = await fetch("/api/admin/import", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ sourceUrl, sourcePassword, replace: true }),
+      body: JSON.stringify({ sourceUrl, sourcePassword }),
     });
     const data = await res.json().catch(() => ({}));
     setBackupNote(res.ok ? "Live data imported." : data.error || "Import failed.");
@@ -151,7 +151,7 @@ export default function AdminPage() {
       <div className="glass mt-5 rounded-3xl p-4">
         <h2 className="font-serif text-2xl">Data backup</h2>
         <p className="mt-2 text-sm text-[var(--muted)]">
-          Download every post, comment, poll, court case, vote, and XP row. Import replaces the current database.
+          Import the live site backup. Running it again updates the same posts and keeps their links.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="chip tap rounded-full px-3 text-xs" onClick={downloadBackup}>
@@ -181,7 +181,7 @@ export default function AdminPage() {
           placeholder="Source admin password"
         />
         <button className="chip tap mt-2 rounded-full px-3 text-xs" onClick={pullSource}>
-          Pull from source site
+          Import from live site
         </button>
         {backupNote && <p className="mt-2 text-sm text-[var(--muted)]">{backupNote}</p>}
       </div>

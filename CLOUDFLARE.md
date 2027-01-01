@@ -69,12 +69,11 @@ Do not add zone route permissions for this test deploy. Save the token as a secr
 
 ## Data migration
 
-The live Grok app does not have an export endpoint yet. That change was not published, because Auto-Publish is on and the live site must stay untouched.
+The live Grok app exposes `GET /api/admin/export`, protected by the existing admin cookie. Import on the Cloudflare Worker keeps the same post, comment, and case IDs, so old links keep working. Running the import again updates those same rows and adds anything new.
 
-Before cutover, publish one additive admin route on the current Grok app: `GET /api/admin/export`, protected by the existing admin cookie. Then, on the Cloudflare Worker:
-
-1. Sign in at `/admin`
-2. Either download the Grok backup and upload it, or use **Pull from source site** with `https://confess-globe.apps.grok.bot` and the admin password
+1. Open `https://doconfess.tabletgnine.workers.dev/admin` and sign in
+2. Leave the source URL as `https://confess-globe.apps.grok.bot`
+3. Enter the admin password and click **Import from live site**
 
 The backup includes devices, posts, comments, reactions, reports, polls, Kalesh cases, votes, predictions, juror XP, and Khel plays.
 

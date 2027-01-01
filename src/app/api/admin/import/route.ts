@@ -14,12 +14,11 @@ export async function POST(request: Request) {
       sourceUrl?: string;
       sourcePassword?: string;
     };
-    const replace = body.replace !== false;
     const backup =
       body.sourceUrl && body.sourcePassword
         ? await pullBackup(body.sourceUrl, body.sourcePassword)
         : body.backup;
-    const result = await importBackup(backup, replace);
+    const result = await importBackup(backup);
     return json({ ok: true, ...result });
   } catch (error) {
     return errorResponse(error);
