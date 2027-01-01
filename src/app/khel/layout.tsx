@@ -3,7 +3,7 @@ import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Khel",
-  description: "Aaj ke case files: Khudai King, Room 404, Doshi Kaun, aur naye solo khel on DoConfess.",
+  description: "Aaj ke case files: Room 404, Doshi Kaun, aur naye solo detective khel on DoConfess.",
   alternates: { canonical: absoluteUrl("/khel") },
 };
 

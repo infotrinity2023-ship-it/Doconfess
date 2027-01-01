@@ -11,11 +11,9 @@ import { ROULETTE_ROUNDS } from "../src/lib/roulette-game";
 import { WITNESS_SCENES } from "../src/lib/witness-game";
 
 describe("khel case files", () => {
-  it("lists Khudai King first, then the earlier case files", () => {
+  it("lists the approved order with nine new games", () => {
     expect(GAME_FILES.map((game) => game.id)).toEqual([...GAME_IDS]);
-    expect(GAME_FILES[0]?.id).toBe("khudai-king");
-    expect(GAME_FILES.filter((game) => game.isNew)).toHaveLength(10);
-    expect(isGameId("khudai-king")).toBe(true);
+    expect(GAME_FILES.filter((game) => game.isNew)).toHaveLength(9);
     expect(isGameId("crime-iq")).toBe(true);
     expect(isGameId("nope")).toBe(false);
   });
