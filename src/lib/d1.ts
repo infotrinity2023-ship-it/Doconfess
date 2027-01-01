@@ -30,7 +30,12 @@ async function applyMigrations(db: D1Like): Promise<void> {
       if (statement.length > 100_000) {
         throw new Error(`D1 migration statement in ${migration.name} exceeds 100 KB`);
       }
-      await db.prepare(statement).run();
+      try {
+        await db.prepare(statement).run();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!/duplicate column name/i.test(message)) throw error;
+      }
     }
     await db.prepare("insert into schema_migrations (name) values (?)").bind(migration.name).run();
   }

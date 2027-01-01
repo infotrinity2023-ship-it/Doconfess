@@ -6,40 +6,52 @@ Live today:
 
 - App: Grok Build `confess-globe`
 - Domain: `https://doconfess.com` through the Cloudflare Worker `doconfess-proxy`
-- Do not edit `doconfess-proxy` during Phase 1
+- Do not edit `doconfess-proxy` during this setup
 
-## What changed on this branch
+## D1 database
 
-- Next.js is built with OpenNext for Cloudflare Workers
-- Postgres is replaced at runtime by Cloudflare D1
-- SQLite migrations live in `migrations/d1/`
-- A Cron Trigger records the 9 PM IST Kalesh verdict and re-runs moderation
-- `/admin` can download a full JSON backup and import one
-- Local moderation still runs. Optional AI moderation can use `OPENAI_API_KEY`, `GEMINI_API_KEY`, or the Workers AI binding
+The D1 database `doconfess` is already created. `wrangler.jsonc` uses database ID `5fe554fa-9087-473c-974c-f9039eaaca48`.
 
-## Owner deploy from an Android phone
+If a deploy says that database ID was not found, copy the ID again from the D1 dashboard. The current value was read from a photo.
+
+## Owner deploy from the Cloudflare dashboard
 
 Use Chrome. These steps publish a test Worker only. They do not change `doconfess.com`.
 
-1. Open [https://dash.cloudflare.com](https://dash.cloudflare.com) and sign in to the account that already has `doconfess.com`.
-2. Open **Storage & databases → D1 → Create database**.
-3. Name it `doconfess` and create it.
-4. Copy the **Database ID**.
-5. Open the GitHub file `wrangler.jsonc` on branch `cloudflare`.
-6. Replace `00000000-0000-4000-8000-000000000000` with that Database ID and commit the change on `cloudflare`.
-7. In Cloudflare, open **Workers & Pages → Create → Import a repository**.
-8. Connect GitHub and choose `infotrinity2023-ship-it/doconfess`.
-9. Set the production branch to `cloudflare`.
-10. Worker name must be `doconfess`.
-11. Build command: `npx opennextjs-cloudflare build`
-12. Deploy command: `npx opennextjs-cloudflare deploy`
-13. Save and deploy.
-14. Open the new Worker → **Settings → Variables and Secrets**.
-15. Add secret `ADMIN_PASSWORD` with the same admin password used today.
-16. Optional: add `OPENAI_API_KEY` or `GEMINI_API_KEY` if those keys are already used.
-17. Open the Worker `workers.dev` URL and check the home feed, `/court`, `/khel`, and `/admin`.
+1. Open [https://dash.cloudflare.com](https://dash.cloudflare.com) and sign in.
+2. Open **Workers & Pages → Create → Import a repository**.
+3. Connect GitHub and choose `infotrinity2023-ship-it/doconfess`.
+4. Enter these settings exactly:
 
-The Worker creates the D1 tables and seed posts on the first visit. Live posts are not copied yet.
+| Setting | Value |
+| --- | --- |
+| Worker name | `doconfess` |
+| Production branch | `cloudflare` |
+| Root directory | leave empty |
+| Build command | `npx opennextjs-cloudflare build` |
+| Deploy command | `npx opennextjs-cloudflare deploy` |
+| Non-production / preview deploy command | `npx opennextjs-cloudflare upload` |
+| Build variable `NODE_VERSION` | `22` |
+
+The repository also contains `.nvmrc` with `22`. Leave the other build variables empty. Do not put `ADMIN_PASSWORD` in the build settings.
+
+5. Save and deploy.
+6. After the Worker exists, open **Settings → Variables and Secrets**.
+7. Add runtime secret `ADMIN_PASSWORD` with the same admin password used today.
+8. Optional runtime secrets: `OPENAI_API_KEY` or `GEMINI_API_KEY`.
+9. Open the Worker `workers.dev` URL and check `/`, `/court`, `/khel`, and `/admin`.
+
+Do not use the default deploy command `npx wrangler deploy`. This app must be built with OpenNext first.
+
+## D1 migrations
+
+Workers Builds does not apply D1 migrations during deploy. `npx wrangler deploy` and `npx opennextjs-cloudflare deploy` also do not apply them.
+
+This Worker creates the tables and seed posts on the first visit to the `workers.dev` URL. No separate migration command is required for the dashboard deploy.
+
+Do not add `npx wrangler d1 migrations apply doconfess --remote` to the deploy command unless the Workers Builds API token also has **Account → D1 → Edit**. The token Cloudflare creates for Workers Builds does not include that permission by default, so that command would fail the deploy.
+
+Live posts are not copied by the first visit. They still need the later backup import.
 
 ## If you want the agent to deploy the test Worker
 
@@ -53,11 +65,11 @@ Account permissions, account `e503a719b2e2b2d6133aa3026544ef74` only:
 - Account → Account Settings → Read
 - User → User Details → Read
 
-Do not add zone route permissions for Phase 1. Save the token as a secret named `CLOUDFLARE_API_TOKEN`. Do not paste it into chat.
+Do not add zone route permissions for this test deploy. Save the token as a secret named `CLOUDFLARE_API_TOKEN`. Do not paste it into chat.
 
 ## Data migration
 
-The live Grok app does not have an export endpoint yet. Phase 1 did not publish that change, because Auto-Publish is on and the live site must stay untouched.
+The live Grok app does not have an export endpoint yet. That change was not published, because Auto-Publish is on and the live site must stay untouched.
 
 Before cutover, publish one additive admin route on the current Grok app: `GET /api/admin/export`, protected by the existing admin cookie. Then, on the Cloudflare Worker:
 

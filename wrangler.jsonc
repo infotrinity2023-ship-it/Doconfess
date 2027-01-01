@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "doconfess",
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      "database_id": "5fe554fa-9087-473c-974c-f9039eaaca48",
       "migrations_dir": "migrations/d1"
     }
   ],
