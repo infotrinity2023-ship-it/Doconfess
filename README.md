@@ -95,6 +95,10 @@ Canonical links in the code use `https://doconfess.com`.
 
 Abhi site Grok Build app `confess-globe` par chal rahi hai, aur `doconfess.com` Cloudflare Worker `doconfess-proxy` ke through serve hota hai.
 
+## Cloudflare branch
+
+Branch `cloudflare` ports this app to Cloudflare Workers and D1 so the site can keep running without Grok Build. See `CLOUDFLARE.md` for deploy, backup, and cutover steps. The live domain is not switched by that branch alone.
+
 ## Self-host elsewhere
 
 1. Create a Postgres database.

@@ -31,6 +31,9 @@ export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [queue, setQueue] = useState<Queue | null>(null);
+  const [backupNote, setBackupNote] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("https://confess-globe.apps.grok.bot");
+  const [sourcePassword, setSourcePassword] = useState("");
 
   async function refresh() {
     const status = await fetch("/api/admin/status").then((r) => r.json());
@@ -99,9 +102,89 @@ export default function AdminPage() {
     );
   }
 
+  async function downloadBackup() {
+    setBackupNote("");
+    const res = await fetch("/api/admin/export");
+    if (!res.ok) {
+      setBackupNote("Could not download the backup.");
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "doconfess-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    setBackupNote("Backup downloaded.");
+  }
+
+  async function uploadBackup(file: File | undefined) {
+    if (!file) return;
+    setBackupNote("");
+    const backup = JSON.parse(await file.text()) as unknown;
+    const res = await fetch("/api/admin/import", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ backup, replace: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBackupNote(res.ok ? "Backup imported." : data.error || "Import failed.");
+    if (res.ok) await refresh();
+  }
+
+  async function pullSource() {
+    setBackupNote("");
+    const res = await fetch("/api/admin/import", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sourceUrl, sourcePassword, replace: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBackupNote(res.ok ? "Live data imported." : data.error || "Import failed.");
+    if (res.ok) await refresh();
+  }
+
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="font-serif text-4xl">{t("admin")}</h1>
+      <div className="glass mt-5 rounded-3xl p-4">
+        <h2 className="font-serif text-2xl">Data backup</h2>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          Download every post, comment, poll, court case, vote, and XP row. Import replaces the current database.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button className="chip tap rounded-full px-3 text-xs" onClick={downloadBackup}>
+            Download backup
+          </button>
+          <label className="chip tap rounded-full px-3 text-xs">
+            Import backup file
+            <input
+              type="file"
+              accept="application/json"
+              className="hidden"
+              onChange={(event) => uploadBackup(event.target.files?.[0])}
+            />
+          </label>
+        </div>
+        <input
+          value={sourceUrl}
+          onChange={(event) => setSourceUrl(event.target.value)}
+          className="mt-3 w-full rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm"
+          placeholder="Source site URL"
+        />
+        <input
+          type="password"
+          value={sourcePassword}
+          onChange={(event) => setSourcePassword(event.target.value)}
+          className="mt-2 w-full rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm"
+          placeholder="Source admin password"
+        />
+        <button className="chip tap mt-2 rounded-full px-3 text-xs" onClick={pullSource}>
+          Pull from source site
+        </button>
+        {backupNote && <p className="mt-2 text-sm text-[var(--muted)]">{backupNote}</p>}
+      </div>
       <div className="mt-5 space-y-3">
         {(queue?.cases?.length ?? 0) > 0 && <h2 className="font-serif text-2xl">Kalesh approval queue</h2>}
         {queue?.cases?.map((item) => (

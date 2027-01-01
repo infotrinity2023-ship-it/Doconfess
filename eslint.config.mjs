@@ -18,6 +18,9 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      ".open-next/**",
+      "custom-worker.ts",
+      "src/lib/d1-migrations.ts",
     ],
   },
 ];

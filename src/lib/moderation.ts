@@ -1,3 +1,5 @@
+import { cloudflareBindings, readSecret } from "./cloudflare-env";
+
 export type ModerationReason = "threat" | "sexual" | "religion" | "hate" | "harassment";
 
 export type ModerationHit = {
@@ -218,15 +220,19 @@ export function chunkText(text: string, size = 3500, overlap = 180): string[] {
 export type AiVerdict = { status: "allow" } | { status: "block"; hit: ModerationHit } | { status: "error" };
 
 function openaiKey() {
-  return process.env.OPENAI_API_KEY?.trim() ?? "";
+  return readSecret("OPENAI_API_KEY");
 }
 
 function geminiKey() {
-  return process.env.GEMINI_API_KEY?.trim() ?? "";
+  return readSecret("GEMINI_API_KEY");
+}
+
+function workersAi() {
+  return cloudflareBindings()?.AI ?? null;
 }
 
 export function aiModerationConfigured(): boolean {
-  return openaiKey() !== "" || geminiKey() !== "";
+  return openaiKey() !== "" || geminiKey() !== "" || workersAi() !== null;
 }
 
 const CLASSIFIER_RULES =
@@ -314,6 +320,18 @@ function parseClassifier(raw: string | undefined): AiVerdict {
   }
 }
 
+async function workersAiModerate(chunk: string): Promise<AiVerdict> {
+  const ai = workersAi();
+  if (!ai) return { status: "error" };
+  const result = (await ai.run("@cf/meta/llama-3.1-8b-instruct-fp8-fast", {
+    messages: [
+      { role: "system", content: CLASSIFIER_RULES },
+      { role: "user", content: chunk },
+    ],
+  })) as { response?: string };
+  return parseClassifier(result.response);
+}
+
 async function classifyChunk(chunk: string): Promise<AiVerdict> {
   if (openaiKey()) {
     try {
@@ -322,20 +340,23 @@ async function classifyChunk(chunk: string): Promise<AiVerdict> {
     } catch {
       /* try fallback */
     }
-    if (geminiKey()) {
-      try {
-        return await geminiModerate(chunk);
-      } catch {
-        return { status: "error" };
-      }
+  }
+  if (geminiKey()) {
+    try {
+      const verdict = await geminiModerate(chunk);
+      if (verdict.status !== "error") return verdict;
+    } catch {
+      /* try fallback */
     }
-    return { status: "error" };
   }
-  try {
-    return await geminiModerate(chunk);
-  } catch {
-    return { status: "error" };
+  if (workersAi()) {
+    try {
+      return await workersAiModerate(chunk);
+    } catch {
+      return { status: "error" };
+    }
   }
+  return openaiKey() || geminiKey() ? { status: "error" } : { status: "allow" };
 }
 
 export async function aiModerate(text: string): Promise<AiVerdict> {

@@ -68,6 +68,7 @@ async function sweepRecentlyFinished(): Promise<boolean> {
 
 export function startModerationSweep() {
   if (started || process.env.CG_TEST === "1") return;
+  if (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers") return;
   started = true;
   void (async () => {
     if (await sweepRecentlyFinished()) return;

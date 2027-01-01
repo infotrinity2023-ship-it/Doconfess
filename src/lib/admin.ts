@@ -1,10 +1,11 @@
 import { createHmac } from "node:crypto";
+import { readSecret } from "./cloudflare-env";
 import { listPendingCases } from "./kalesh";
 import { sql, sqlOne } from "./db";
 import { readCookie, safeEqual } from "./http";
 
 export function adminPassword(): string {
-  return process.env.ADMIN_PASSWORD?.trim() ?? "";
+  return readSecret("ADMIN_PASSWORD");
 }
 
 export function adminEnabled(): boolean {
