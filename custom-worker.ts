@@ -1,14 +1,18 @@
 // @ts-ignore `.open-next/worker.js` is generated at build time
 import { default as handler } from "./.open-next/worker.js";
 import { bindCloudflareEnv, type CloudflareBindings } from "./src/lib/cloudflare-env";
+import { applyHostHeaders, canonicalRedirect } from "./src/lib/edge-host";
 import { sweepExistingContent } from "./src/lib/moderation-sweep";
 import { recordDailyVerdict } from "./src/lib/verdict-cron";
 import { sql } from "./src/lib/db";
 
 export default {
-  fetch(request: Request, env: CloudflareBindings, ctx: ExecutionContext) {
+  async fetch(request: Request, env: CloudflareBindings, ctx: ExecutionContext) {
+    const redirect = canonicalRedirect(request);
+    if (redirect) return redirect;
     bindCloudflareEnv(env);
-    return handler.fetch(request, env, ctx);
+    const response = await handler.fetch(request, env, ctx);
+    return applyHostHeaders(request, response);
   },
 
   async scheduled(controller: ScheduledController, env: CloudflareBindings, ctx: ExecutionContext) {

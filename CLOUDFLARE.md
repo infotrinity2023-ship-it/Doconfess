@@ -79,14 +79,16 @@ The backup includes devices, posts, comments, reactions, reports, polls, Kalesh 
 
 ## Cutover with rollback
 
-1. Keep `doconfess-proxy` serving `doconfess.com`.
-2. Test the new Worker on its `workers.dev` URL.
-3. Import the live backup and check posts, comments, polls, court votes, XP, admin, and games.
-4. In Cloudflare, remove or disable the `doconfess-proxy` route `*doconfess.com/*`.
-5. Add the same route to the new `doconfess` Worker.
-6. If anything looks wrong, remove the new route and put `*doconfess.com/*` back on `doconfess-proxy`.
+Leave the Grok app `confess-globe` running for a few days after cutover. It is the fallback if the domain has to move back to `doconfess-proxy`.
 
-DNS stays on Cloudflare the whole time, so visitors keep using `doconfess.com`.
+1. Open `https://doconfess.tabletgnine.workers.dev/admin`, sign in, and click **Import from live site** again so posts added since the last import are copied.
+2. In Cloudflare, open **Workers & Pages → doconfess-proxy → Settings → Domains & Routes**. Write down every route. Today that includes `*doconfess.com/*` and the other route shown beside it.
+3. Delete those routes from `doconfess-proxy`.
+4. Open **Workers & Pages → doconfess → Settings → Domains & Routes** and add the same route patterns on zone `doconfess.com`.
+5. Check `https://doconfess.com`, `https://www.doconfess.com` (it should 301 to the apex and keep the path), `/court`, one post, and `/admin`.
+6. If anything looks wrong, delete the routes from `doconfess` and add the same routes back on `doconfess-proxy`.
+
+DNS stays on Cloudflare the whole time, so visitors keep using `doconfess.com`. The Worker 301s `www.doconfess.com` to `https://doconfess.com` and keeps `doconfess.com` indexable. The `workers.dev` host sends `noindex`.
 
 ## Cost
 
