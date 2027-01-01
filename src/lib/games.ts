@@ -1,4 +1,5 @@
 export const GAME_IDS = [
+  "khudai-king",
   "room-404",
   "doshi-kaun",
   "crime-iq",
@@ -31,6 +32,17 @@ export type GameFile = {
 };
 
 export const GAME_FILES: GameFile[] = [
+  {
+    id: "khudai-king",
+    href: "/khel/khudai-king",
+    kind: "3D Khel",
+    title: "Khudai King",
+    blurb: "Gaon ki khudai. Khazana dhoondo, kalesh karo, smash zone mein stress utaro.",
+    difficulty: "Medium",
+    minutes: "3 min",
+    cover: "/khel/khudai-king.webp",
+    isNew: true,
+  },
   {
     id: "room-404",
     href: "/khel/room-404",

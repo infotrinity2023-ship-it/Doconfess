@@ -1,0 +1,359 @@
+.khudai-root {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  background: #7ec8f5;
+  color: #1d2430;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  touch-action: none;
+  user-select: none;
+}
+
+.khudai-root > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.khudai-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+  background:
+    linear-gradient(180deg, rgba(20, 40, 20, 0.05), rgba(40, 24, 8, 0.55)),
+    url("/khel/khudai-king.webp") center / cover no-repeat;
+}
+
+.khudai-menu h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.khudai-menu p { margin: 0 0 12px; color: #fff8e8; font-size: 14px; }
+
+.khudai-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(420px, 100%);
+  min-height: 48px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 16px;
+  color: white;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+}
+
+.khudai-btn.play { background: #3cb44a; }
+.khudai-btn.friends { background: #2f7de1; }
+.khudai-btn.garage { background: #f08a24; }
+.khudai-btn.share { background: #f08a24; }
+.khudai-btn.again { background: #2f7de1; }
+.khudai-note { margin-top: 6px; color: #fff4cf; font-size: 13px; }
+
+.khudai-back {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 8px;
+  z-index: 3;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 248, 232, 0.92);
+  color: #3b2a16;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.khudai-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.khudai-hud button, .khudai-stick, .khudai-power { pointer-events: auto; }
+
+.khudai-top {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 52px;
+  right: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.khudai-pill {
+  background: rgba(28, 24, 18, 0.72);
+  color: #fff8e8;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.khudai-stress {
+  width: min(220px, 36vw);
+  text-align: center;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #000;
+}
+
+.khudai-stress i {
+  display: block;
+  height: 10px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3cb44a, #f0b429, #e23b2f);
+  position: relative;
+  overflow: hidden;
+}
+
+.khudai-stress b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: rgba(20, 20, 20, 0.45);
+}
+
+.khudai-map {
+  width: 84px;
+  height: 84px;
+  border-radius: 12px;
+  background: rgba(255, 248, 232, 0.88);
+  border: 2px solid rgba(40, 30, 16, 0.35);
+}
+
+.khudai-stick {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+}
+
+.khudai-knob {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  left: 32px;
+  top: 32px;
+}
+
+.khudai-actions {
+  position: absolute;
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(4, 58px);
+  gap: 6px;
+}
+
+.khudai-actions button, .khudai-power {
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.khudai-actions .khodo { background: #8a5a32; }
+.khudai-actions .uthao { background: #2f7de1; }
+.khudai-actions .patko { background: #e08a2c; }
+.khudai-actions .kalesh { background: #d6457a; }
+
+.khudai-power {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  background: #5b4b8a;
+}
+
+.khudai-mute {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: 104px;
+  pointer-events: auto;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(28, 24, 18, 0.72);
+  color: white;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.khudai-bubble {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  max-width: min(280px, 70vw);
+  background: white;
+  color: #1d2430;
+  border-radius: 16px;
+  padding: 8px 12px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.khudai-popup {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translateX(-50%);
+  background: #fff4cf;
+  color: #5a3208;
+  border-radius: 14px;
+  padding: 8px 12px;
+  font-weight: 800;
+}
+
+.khudai-cheer {
+  position: absolute;
+  left: 18%;
+  top: 28%;
+  background: #fff8e8;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-weight: 800;
+}
+
+.khudai-rotate {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 28, 40, 0.88);
+  color: white;
+  text-align: center;
+  padding: 24px;
+}
+
+.khudai-rotate strong { font-size: 28px; }
+
+.khudai-result {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background:
+    linear-gradient(180deg, rgba(126, 200, 245, 0.2), rgba(40, 28, 12, 0.45)),
+    url("/khel/khudai-king.webp") center / cover no-repeat;
+  padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
+  color: white;
+}
+
+.khudai-result h2 {
+  margin: 8px 0;
+  text-align: center;
+  font-size: 36px;
+  color: #fff8e8;
+  text-shadow: 0 3px 0 #8a4b08;
+}
+
+.khudai-result-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.khudai-result-actions .khudai-btn {
+  width: min(200px, 46%);
+  margin-top: 0;
+}
+
+.khudai-podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.khudai-podium div {
+  width: 92px;
+  text-align: center;
+  background: rgba(255, 248, 232, 0.92);
+  color: #2b2118;
+  border-radius: 12px 12px 0 0;
+  padding: 8px 4px;
+  font-weight: 800;
+}
+
+.khudai-award {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px auto;
+  width: min(420px, 100%);
+  background: rgba(255, 248, 232, 0.92);
+  color: #2b2118;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-weight: 700;
+}
+
+.khudai-garage {
+  width: min(420px, 100%);
+  background: rgba(255, 248, 232, 0.94);
+  color: #2b2118;
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.khudai-swatches { display: flex; gap: 8px; margin: 8px 0; }
+.khudai-swatches button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+}
+.khudai-swatches button.on { border-color: #2b2118; }
+
+.khudai-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  color: white;
+  font-size: 11px;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+
+@media (max-height: 430px) {
+  .khudai-actions button, .khudai-power { width: 50px; height: 50px; }
+  .khudai-actions { grid-template-columns: repeat(4, 50px); }
+  .khudai-stick { width: 96px; height: 96px; }
+  .khudai-knob { left: 24px; top: 24px; }
+  .khudai-map { width: 68px; height: 68px; }
+  .khudai-menu { justify-content: center; align-items: flex-end; }
+  .khudai-result { padding-top: 8px; }
+  .khudai-result h2 { font-size: 26px; margin: 2px 0; }
+  .khudai-podium div { width: 78px; padding: 4px; }
+  .khudai-award { margin: 4px auto; padding: 5px 8px; font-size: 13px; }
+}
