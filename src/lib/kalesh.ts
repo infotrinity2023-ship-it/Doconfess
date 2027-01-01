@@ -108,18 +108,54 @@ function leading(counts: Record<KaleshChoice, number>): KaleshChoice | null {
   return (Object.entries(counts) as Array<[KaleshChoice, number]>).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-async function toCard(row: CaseRow, deviceId: string | null, dailyId: string | null, reveal: boolean): Promise<CaseCard> {
+type DeviceChoices = {
+  votes: Map<string, string>;
+  predictions: Map<string, string>;
+};
+
+async function loadDeviceChoices(deviceId: string | null): Promise<DeviceChoices> {
+  if (!deviceId) return { votes: new Map(), predictions: new Map() };
+  const votes = await sql<{ case_id: string; choice: string }>(
+    `select case_id, choice from kalesh_votes where device_id = $1`,
+    [deviceId],
+  );
+  const predictions = await sql<{ case_id: string; choice: string }>(
+    `select case_id, choice from kalesh_predictions where device_id = $1`,
+    [deviceId],
+  );
+  return {
+    votes: new Map(votes.map((row) => [row.case_id, row.choice])),
+    predictions: new Map(predictions.map((row) => [row.case_id, row.choice])),
+  };
+}
+
+async function toCard(
+  row: CaseRow,
+  deviceId: string | null,
+  dailyId: string | null,
+  reveal: boolean,
+  choices?: DeviceChoices,
+): Promise<CaseCard> {
   const daily = row.id === dailyId;
   const closed = daily && verdictClosed();
-  const vote = deviceId
-    ? await sqlOne<{ choice: string }>(`select choice from kalesh_votes where case_id = $1 and device_id = $2`, [row.id, deviceId])
-    : null;
-  const prediction = deviceId
-    ? await sqlOne<{ choice: string }>(`select choice from kalesh_predictions where case_id = $1 and device_id = $2`, [
-        row.id,
-        deviceId,
-      ])
-    : null;
+  const voteChoice = choices
+    ? choices.votes.get(row.id)
+    : deviceId
+      ? (await sqlOne<{ choice: string }>(`select choice from kalesh_votes where case_id = $1 and device_id = $2`, [row.id, deviceId]))
+          ?.choice
+      : undefined;
+  const predictionChoice = choices
+    ? choices.predictions.get(row.id)
+    : deviceId
+      ? (
+          await sqlOne<{ choice: string }>(`select choice from kalesh_predictions where case_id = $1 and device_id = $2`, [
+            row.id,
+            deviceId,
+          ])
+        )?.choice
+      : undefined;
+  const vote = voteChoice ? { choice: voteChoice } : null;
+  const prediction = predictionChoice ? { choice: predictionChoice } : null;
   const show = reveal || !!vote || closed;
   const counts = show ? await voteCounts(row.id) : null;
   const totalVotes = counts ? counts.a + counts.b + counts.both + counts.neither : 0;
@@ -153,8 +189,9 @@ export async function listCases(deviceId: string | null): Promise<CaseCard[]> {
      order by published_at desc nulls last, created_at desc
      limit 160`,
   );
+  const choices = await loadDeviceChoices(deviceId);
   const cards: CaseCard[] = [];
-  for (const row of rows) cards.push(await toCard(row, deviceId, dailyId, false));
+  for (const row of rows) cards.push(await toCard(row, deviceId, dailyId, false, choices));
   return cards;
 }
 

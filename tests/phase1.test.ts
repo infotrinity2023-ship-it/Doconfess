@@ -83,6 +83,10 @@ describe("kalesh court", () => {
     const after = await castVote(id, voter, "b");
     expect(after.counts?.b).toBe(1);
     expect(after.totalVotes).toBe(1);
+    const listed = (await listCases(voter)).find((item) => item.id === id);
+    expect(listed?.myVote).toBe("b");
+    expect(listed?.myPrediction).toBe("b");
+    expect(listed?.counts?.b).toBe(1);
   });
 
   it("keeps a submitted case pending and blocks a phone number", async () => {
