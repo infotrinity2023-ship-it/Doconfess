@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkText, localModerate, normalizeForModeration } from "../src/lib/moderation";
+import { chunkText, localModerate, normalizeForModeration, parseClassifier, readClassifierText } from "../src/lib/moderation";
 
 describe("local moderation", () => {
   it("rejects threats in English, Hindi, and Hinglish", () => {
@@ -64,5 +64,18 @@ describe("local moderation", () => {
     expect(chunks.at(-1)?.includes("kill you")).toBe(true);
     expect(story.startsWith(chunks[0] ?? "")).toBe(true);
     expect(story.endsWith(chunks.at(-1) ?? "")).toBe(true);
+  });
+
+  it("reads Workers AI moderation replies from either response shape", () => {
+    expect(readClassifierText({ response: '{"flag":false,"reason":"none"}' })).toContain('"flag":false');
+    expect(readClassifierText({ choices: [{ message: { content: '{"flag":true,"reason":"threat"}' } }] })).toContain(
+      '"reason":"threat"',
+    );
+    expect(
+      readClassifierText({ choices: [{ message: { content: "", reasoning: '{"flag":false,"reason":"none"}' } }] }),
+    ).toContain('"flag":false');
+    expect(parseClassifier('Sure. {"flag":false,"reason":"none"}').status).toBe("allow");
+    expect(parseClassifier('{"flag":true,"reason":"sexual"}')).toMatchObject({ status: "block", hit: { reason: "sexual" } });
+    expect(parseClassifier("not json").status).toBe("error");
   });
 });

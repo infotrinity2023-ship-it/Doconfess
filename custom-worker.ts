@@ -2,15 +2,26 @@
 import { default as handler } from "./.open-next/worker.js";
 import { bindCloudflareEnv, type CloudflareBindings } from "./src/lib/cloudflare-env";
 import { applyHostHeaders, canonicalRedirect } from "./src/lib/edge-host";
-import { sweepExistingContent } from "./src/lib/moderation-sweep";
+import { releaseHeldModerationErrors, sweepExistingContent } from "./src/lib/moderation-sweep";
 import { recordDailyVerdict } from "./src/lib/verdict-cron";
 import { sql } from "./src/lib/db";
+
+let releaseStarted = false;
 
 export default {
   async fetch(request: Request, env: CloudflareBindings, ctx: ExecutionContext) {
     const redirect = canonicalRedirect(request);
     if (redirect) return redirect;
     bindCloudflareEnv(env);
+    if (!releaseStarted) {
+      releaseStarted = true;
+      ctx.waitUntil(
+        releaseHeldModerationErrors().catch((error) => {
+          releaseStarted = false;
+          console.error("moderation release failed", error);
+        }),
+      );
+    }
     const response = await handler.fetch(request, env, ctx);
     return applyHostHeaders(request, response);
   },

@@ -305,10 +305,48 @@ async function geminiModerate(chunk: string): Promise<AiVerdict> {
   return parseClassifier(data.candidates?.[0]?.content?.parts?.[0]?.text);
 }
 
-function parseClassifier(raw: string | undefined): AiVerdict {
+const WORKERS_AI_MODELS = [
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "@cf/zai-org/glm-4.7-flash",
+] as const;
+
+function textFromContent(content: unknown): string | undefined {
+  if (typeof content === "string" && content.trim()) return content;
+  if (!Array.isArray(content)) return undefined;
+  const parts = content
+    .map((part) => {
+      if (typeof part === "string") return part;
+      if (part && typeof part === "object" && "text" in part && typeof part.text === "string") return part.text;
+      return "";
+    })
+    .filter(Boolean);
+  return parts.length ? parts.join("\n") : undefined;
+}
+
+export function readClassifierText(result: unknown): string | undefined {
+  if (typeof result === "string") return result;
+  if (!result || typeof result !== "object") return undefined;
+  const row = result as {
+    response?: unknown;
+    choices?: Array<{ message?: { content?: unknown; reasoning?: unknown; reasoning_content?: unknown } }>;
+  };
+  if (typeof row.response === "string") return row.response;
+  if (row.response && typeof row.response === "object") return JSON.stringify(row.response);
+  const message = row.choices?.[0]?.message;
+  return (
+    textFromContent(message?.content) ||
+    textFromContent(message?.reasoning_content) ||
+    textFromContent(message?.reasoning)
+  );
+}
+
+export function parseClassifier(raw: string | undefined): AiVerdict {
   if (!raw) return { status: "error" };
+  const cleaned = raw.replace(/```json|```/g, "").trim();
+  const jsonText = cleaned.startsWith("{") ? cleaned : cleaned.match(/\{[\s\S]*\}/)?.[0];
+  if (!jsonText) return { status: "error" };
   try {
-    const parsed = JSON.parse(raw.replace(/```json|```/g, "").trim()) as { flag?: boolean; reason?: string };
+    const parsed = JSON.parse(jsonText) as { flag?: boolean; reason?: string };
     if (!parsed.flag) return { status: "allow" };
     const reason: ModerationReason =
       parsed.reason === "sexual" || parsed.reason === "religion" || parsed.reason === "hate" || parsed.reason === "threat"
@@ -320,16 +358,47 @@ function parseClassifier(raw: string | undefined): AiVerdict {
   }
 }
 
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("AI moderation timed out")), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function workersAiModerate(chunk: string): Promise<AiVerdict> {
   const ai = workersAi();
   if (!ai) return { status: "error" };
-  const result = (await ai.run("@cf/meta/llama-3.1-8b-instruct-fp8-fast", {
-    messages: [
-      { role: "system", content: CLASSIFIER_RULES },
-      { role: "user", content: chunk },
-    ],
-  })) as { response?: string };
-  return parseClassifier(result.response);
+  let lastError: unknown;
+  for (const model of WORKERS_AI_MODELS) {
+    try {
+      const result = await withTimeout(
+        ai.run(model, {
+          messages: [
+            { role: "system", content: CLASSIFIER_RULES },
+            { role: "user", content: chunk },
+          ],
+          temperature: 0,
+          max_tokens: 120,
+          ...(model.includes("glm") ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+        }),
+        10000,
+      );
+      const verdict = parseClassifier(readClassifierText(result));
+      if (verdict.status !== "error") return verdict;
+      lastError = new Error(`Workers AI model ${model} returned an unreadable moderation result`);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  console.error("Workers AI moderation failed", lastError);
+  return { status: "error" };
 }
 
 async function classifyChunk(chunk: string): Promise<AiVerdict> {
@@ -377,6 +446,9 @@ export async function reviewText(
   if (!aiModerationConfigured()) return { action: "allow" };
   const ai = await aiModerate(text);
   if (ai.status === "block") return { action: "block", hit: ai.hit };
-  if (ai.status === "error") return { action: "pending" };
+  if (ai.status === "error") {
+    console.error("AI moderation failed; publishing because the local filter passed");
+    return { action: "allow" };
+  }
   return { action: "allow" };
 }

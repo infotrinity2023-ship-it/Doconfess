@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetTestDb, sql, sqlOne } from "../src/lib/db";
-import { boardPulse, createComment, createConfession, listFeed, reportTarget, setReaction, votePoll } from "../src/lib/queries";
+import { boardPulse, createComment, createConfession, getConfession, listFeed, reportTarget, setReaction, votePoll } from "../src/lib/queries";
+import { releaseHeldModerationErrors } from "../src/lib/moderation-sweep";
 import { isStickerId, parseStickerId } from "../src/lib/stickers";
 import { isIntent } from "../src/lib/intents";
 import {
@@ -286,5 +287,48 @@ describe("board rules", () => {
     const post = await createConfession({ deviceId: author, body: "I hope someone understands this." });
     const comment = await createComment({ confessionId: post.id, deviceId: author, body: "Adding a little more." });
     expect(comment.isOp).toBe(true);
+  });
+
+  it("releases posts held only for a moderation error and leaves policy or report holds hidden", async () => {
+    const author = await device();
+    const held = await createConfession({ deviceId: author, body: "I still miss the last train conversations." });
+    const reported = await createConfession({ deviceId: await device(), body: "A second quiet note about missing home." });
+    const blocked = await createConfession({ deviceId: await device(), body: "Thank God I got home safe tonight." });
+
+    await sql(`update confessions set hidden = true, pending_review = true where id = $1`, [held.id]);
+    await sql(
+      `insert into moderation_log (id, target_type, target_id, action, reason, detail)
+       values ($1, 'confession', $2, 'pending', 'ai_error', 'AI check failed; held for review')`,
+      [randomUUID(), held.id],
+    );
+
+    await sql(`update confessions set hidden = true, pending_review = true, report_count = 1 where id = $1`, [reported.id]);
+    await sql(
+      `insert into moderation_log (id, target_type, target_id, action, reason, detail)
+       values ($1, 'confession', $2, 'pending', 'ai_error', 'AI check failed; held for review')`,
+      [randomUUID(), reported.id],
+    );
+
+    await sql(`update confessions set hidden = true, pending_review = true, body = $2 where id = $1`, [
+      blocked.id,
+      "I will kill you if you tell anyone.",
+    ]);
+    await sql(
+      `insert into moderation_log (id, target_type, target_id, action, reason, detail)
+       values ($1, 'confession', $2, 'pending', 'ai_error', 'AI check failed; held for review')`,
+      [randomUUID(), blocked.id],
+    );
+
+    const released = await releaseHeldModerationErrors();
+    expect(released.confessions).toBe(1);
+    expect(await getConfession(held.id, null)).not.toBeNull();
+    expect(await getConfession(reported.id, null)).toBeNull();
+    expect(await getConfession(blocked.id, null)).toBeNull();
+    const blockedRow = await sqlOne<{ hidden: boolean; pending_review: boolean }>(
+      `select hidden, pending_review from confessions where id = $1`,
+      [blocked.id],
+    );
+    expect(blockedRow?.hidden).toBe(true);
+    expect(blockedRow?.pending_review).toBe(false);
   });
 });
